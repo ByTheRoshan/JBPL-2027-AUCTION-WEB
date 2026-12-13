@@ -168,6 +168,24 @@
     .choice-title { font-size: 1.25rem; font-weight: 800; color: var(--gold); margin-bottom: 6px; }
     .choice-desc { font-size: 0.88rem; color: var(--muted); line-height: 1.45; }
 
+    .team-btn-grid {
+      display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 10px;
+    }
+    @media (max-width: 520px) { .team-btn-grid { grid-template-columns: 1fr; } }
+    .team-pick-btn {
+      text-align: left; padding: 10px 12px; border-radius: 10px;
+      border: 1.5px solid var(--border); background: #091120; color: var(--text);
+      cursor: pointer; transition: 0.15s ease;
+    }
+    .team-pick-btn:hover { border-color: var(--gold); }
+    .team-pick-btn.selected {
+      border-color: var(--gold); background: rgba(255, 215, 0, 0.16);
+      box-shadow: 0 0 0 1px var(--gold);
+    }
+    .team-pick-btn .t-top { font-weight: 800; font-size: 0.92rem; color: #fff; }
+    .team-pick-btn.selected .t-top { color: var(--gold); }
+    .team-pick-btn .t-rem { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
+
   </style>
 </head>
 <body>
@@ -284,20 +302,21 @@
         <div class="card">
           <div class="card-title">Live Bid Entry</div>
           <div class="field">
-            <label>Bidding Team</label>
-            <select id="admTeamSelect"></select>
+            <label>1. Select Bidding Team (Click Team Button or Dropdown)</label>
+            <div id="admTeamButtons" class="team-btn-grid"></div>
+            <select id="admTeamSelect" onchange="selectBiddingTeam(this.value)"></select>
           </div>
           <div class="field">
-            <label>Bid Amount (₹)</label>
-            <input class="input" type="number" id="admBidAmount" step="1000" />
+            <label>2. Bid Amount (₹) — <span id="admTeamLockHint" style="color:#facc15;">Select a team first to enable +buttons</span></label>
+            <input class="input" type="number" id="admBidAmount" step="100" />
           </div>
           <div class="inc-row">
-            <button class="btn btn-blue" id="admIncBtn1" type="button" onclick="applyQuickInc(0)">+₹1,00,000</button>
-            <button class="btn btn-blue" id="admIncBtn2" type="button" onclick="applyQuickInc(1)">+₹5,00,000</button>
-            <button class="btn btn-blue" id="admIncBtn3" type="button" onclick="applyQuickInc(2)">+₹10,00,000</button>
+            <button class="btn btn-blue" id="admIncBtn1" type="button" onclick="applyQuickInc(0)" disabled>+₹500</button>
+            <button class="btn btn-blue" id="admIncBtn2" type="button" onclick="applyQuickInc(1)" disabled>+₹5,00,000</button>
+            <button class="btn btn-blue" id="admIncBtn3" type="button" onclick="applyQuickInc(2)" disabled>+₹10,00,000</button>
             <button class="btn" id="admCfgIncBtn" type="button" onclick="openIncConfigModal()">⚙️ Config</button>
           </div>
-          <button class="btn btn-gold" style="width:100%;padding:12px;font-size:1rem;" type="button" onclick="submitBid()">Submit Bid</button>
+          <button class="btn btn-gold" id="admSubmitBidBtn" style="width:100%;padding:12px;font-size:1rem;" type="button" onclick="submitBid()" disabled>Submit Bid</button>
           <div class="action-row">
             <button class="btn btn-green" style="padding:11px;" type="button" onclick="markSold()">✓ Mark SOLD</button>
             <button class="btn btn-red" style="padding:11px;" type="button" onclick="markUnsold()">✕ Mark UNSOLD</button>
@@ -527,6 +546,7 @@
 
     let isAdminUnlocked = sessionStorage.getItem("jbpl_admin_ok") === "1";
     let isFirstLoad = true;
+    let selectedBiddingTeamId = "";
 
     function esc(s) {
       return String(s == null ? "" : s)
@@ -770,11 +790,25 @@
       }
 
       const teamSel = document.getElementById("admTeamSelect");
-      const prevTeamVal = teamSel.value;
-      teamSel.innerHTML = `<option value="">-- Select Team --</option>` + STATE.teams.map(t =>
-        `<option value="${esc(t.id)}">${esc(t.name)} (Rem: ${fmtINR(t.remainingBudget)})</option>`
+      if (selectedBiddingTeamId && !getTeamById(selectedBiddingTeamId)) {
+        selectedBiddingTeamId = "";
+      }
+      teamSel.innerHTML = `<option value="">-- Select Team (Backup Dropdown) --</option>` + STATE.teams.map(t =>
+        `<option value="${esc(t.id)}" ${String(t.id) === String(selectedBiddingTeamId) ? "selected" : ""}>${esc(t.name)} (Rem: ${fmtINR(t.remainingBudget)})</option>`
       ).join("");
-      if (prevTeamVal) teamSel.value = prevTeamVal;
+
+      const teamBtnsEl = document.getElementById("admTeamButtons");
+      teamBtnsEl.innerHTML = STATE.teams.map(t => {
+        const isSel = String(t.id) === String(selectedBiddingTeamId);
+        return `
+          <button type="button" class="team-pick-btn ${isSel ? "selected" : ""}" onclick="selectBiddingTeam('${esc(t.id)}')">
+            <div class="t-top">${isSel ? "✓ " : ""}${esc(t.name)} (${esc(t.short || "")})</div>
+            <div class="t-rem">Purse: ${fmtINR(t.remainingBudget)}</div>
+          </button>
+        `;
+      }).join("");
+
+      updateBidControlsLock();
 
       const amtInput = document.getElementById("admBidAmount");
       if (document.activeElement !== amtInput && (!amtInput.value || Number(amtInput.value) === 0)) {
@@ -834,6 +868,7 @@
       if (!playerId) return;
       const p = getPlayerById(playerId);
       if (!p) return;
+      selectedBiddingTeamId = "";
       await pushUndoSnapshot("Podium -> " + p.name);
       await ROOT_REF.child("auction").update({
         currentPlayerId: p.id,
@@ -857,7 +892,33 @@
       await selectPlayerById(queue[nextIdx].id);
     }
 
+    function selectBiddingTeam(teamId) {
+      selectedBiddingTeamId = String(teamId || "");
+      const sel = document.getElementById("admTeamSelect");
+      if (sel) sel.value = selectedBiddingTeamId;
+      renderAdminView();
+    }
+
+    function updateBidControlsLock() {
+      const hasTeam = Boolean(selectedBiddingTeamId && getTeamById(selectedBiddingTeamId));
+      ["admIncBtn1", "admIncBtn2", "admIncBtn3", "admSubmitBidBtn"].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.disabled = !hasTeam;
+      });
+      const hint = document.getElementById("admTeamLockHint");
+      if (hint) {
+        const t = hasTeam ? getTeamById(selectedBiddingTeamId) : null;
+        hint.style.color = hasTeam ? "#4ade80" : "#facc15";
+        hint.innerText = hasTeam ? ("Selected: " + t.name) : "Select a team first to enable +buttons";
+      }
+    }
+
     function addIncrement(inc) {
+      if (!selectedBiddingTeamId || !getTeamById(selectedBiddingTeamId)) {
+        toast("Please select a bidding team first.", true);
+        updateBidControlsLock();
+        return;
+      }
       const el = document.getElementById("admBidAmount");
       const cur = Number(el.value) || Number(STATE.auction.highestBid) || 0;
       el.value = cur + Number(inc);
@@ -907,10 +968,11 @@
         toast("Player is already SOLD.", true);
         return;
       }
-      const teamId = document.getElementById("admTeamSelect").value;
+      const teamId = String(selectedBiddingTeamId || "");
       const team = getTeamById(teamId);
       if (!team) {
-        toast("Please choose a bidding team.", true);
+        toast("Please select a bidding team first.", true);
+        updateBidControlsLock();
         return;
       }
       const amount = Number(document.getElementById("admBidAmount").value) || 0;
@@ -969,6 +1031,7 @@
         return;
       }
 
+      selectedBiddingTeamId = "";
       await pushUndoSnapshot("SOLD " + p.name + " to " + team.short);
       await ROOT_REF.child("players/" + p.id).update({
         status: "SOLD",
@@ -999,6 +1062,7 @@
         toast("No active player on podium.", true);
         return;
       }
+      selectedBiddingTeamId = "";
       await pushUndoSnapshot("UNSOLD " + p.name);
       await ROOT_REF.child("players/" + p.id).update({
         status: "UNSOLD",
