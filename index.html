@@ -207,7 +207,7 @@
     .team-pick-btn.selected .t-top { color: var(--gold); }
     .team-pick-btn .t-rem { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
 
-      /* Broadcast Top KPI Cards */
+    /* Broadcast Top KPI Cards */
     .kpi-card {
       background: linear-gradient(180deg, rgba(16, 30, 53, 0.95), rgba(11, 21, 39, 0.95));
       border: 1px solid var(--border); border-radius: 14px; padding: 15px 18px;
@@ -270,7 +270,7 @@
     }
 
     /* Team Purse Rows & Empty Activity */
-.purse-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .purse-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
     .purse-left { display: flex; align-items: center; gap: 11px; min-width: 0; }
     .purse-name { font-weight: 800; font-size: 0.94rem; color: #f8fafc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .purse-short { color: var(--muted); font-weight: 700; font-size: 0.84rem; }
@@ -289,7 +289,6 @@
       padding: 9px 12px; border-radius: 9px; background: rgba(16, 30, 55, 0.85);
       border: 1px solid rgba(148, 163, 184, 0.14); margin-bottom: 8px; font-size: 0.86rem;
     }
-
 
     /* Preserve Admin Panel's original container and card layout */
     #viewAdmin.container { max-width: 1320px; margin: 0 auto; padding: 20px; }
@@ -513,8 +512,6 @@
       #viewLive .purse-row { margin-bottom: 8px; }
     }
 
-  
-
     /* Team Budgets: prevent rows, percentages and purse bars from overlapping */
     #viewLive #tvTeamsList {
       flex: 1;
@@ -666,7 +663,6 @@
       .squads-dash-grid { grid-template-columns: 1fr; }
     }
 
-
     /* Collapsible Top Menu Dropdown */
     .menu-wrapper { position: relative; }
     .menu-trigger {
@@ -698,8 +694,6 @@
       overflow: hidden; flex-shrink: 0; font-size: 1.45rem;
     }
     .squad-player-photo img { width: 100%; height: 100%; object-fit: cover; object-position: top center; }
-
-  
 
     /* All Teams Visible Without Scroll + Shifted Slightly Right + Compact Recent Bids Below */
     #viewLive .tv-grid > aside {
@@ -800,8 +794,7 @@
       border-radius: 7px;
     }
     #viewLive .empty-activity { padding: 8px 10px; font-size: 0.78rem; }
-
-</style>
+  </style>
 </head>
 <body>
 
@@ -909,7 +902,6 @@
     </div>
     <div id="squadsDashboardGrid" class="squads-dash-grid"></div>
   </main>
-
 
   <!-- ADMIN PANEL VIEW -->
   <main id="viewAdmin" class="container hidden">
@@ -1195,6 +1187,35 @@
     firebase.initializeApp(firebaseConfig);
     const db = firebase.database();
     const ROOT_REF = db.ref("jbpl2027");
+
+    const instantChannel = ("BroadcastChannel" in window)
+      ? new BroadcastChannel("jbpl_2027_instant_sync")
+      : null;
+
+    function broadcastInstantState() {
+      if (!instantChannel) return;
+      try {
+        instantChannel.postMessage({
+          auction: STATE.auction,
+          players: STATE.players,
+          teams: STATE.teams,
+          bids: STATE.bids.slice(0, 15)
+        });
+      } catch (e) {}
+    }
+
+    if (instantChannel) {
+      instantChannel.onmessage = (ev) => {
+        const d = ev.data;
+        if (!d) return;
+        if (d.auction) STATE.auction = Object.assign(STATE.auction, d.auction);
+        if (Array.isArray(d.players)) STATE.players = d.players;
+        if (Array.isArray(d.teams)) STATE.teams = d.teams;
+        if (Array.isArray(d.bids)) STATE.bids = d.bids;
+        renderAll();
+      };
+    }
+
     const DEFAULT_PIN = "2027";
 
     let STATE = {
@@ -1352,6 +1373,7 @@
       STATE.teams = last.teams;
       selectedBiddingTeamId = "";
       renderAll();
+      broadcastInstantState();
       toast("Undid: " + last.label);
 
       const playersObj = {};
@@ -1382,6 +1404,7 @@
       STATE.auction.elapsedSec = baseElapsed;
       STATE.auction.startedAt = newStartedAt;
       renderAll();
+      broadcastInstantState();
       toast("Auction status: " + newStatus);
 
       ROOT_REF.child("auction").update({
@@ -1403,6 +1426,7 @@
       selectedBiddingTeamId = "";
       document.getElementById("admBidAmount").value = Number(p.basePrice) || 0;
       renderAll();
+      broadcastInstantState();
       toast("On podium: " + p.name);
 
       ROOT_REF.child("auction").update({
@@ -1471,6 +1495,7 @@
       STATE.auction.highestTeamId = team.id;
       STATE.bids.unshift(bidRecord);
       renderAll();
+      broadcastInstantState();
       toast("Bid: " + fmtINR(amount) + " (" + team.short + ")");
 
       ROOT_REF.child("auction").update({ highestBid: amount, highestTeamId: team.id }).catch(() => {});
@@ -1511,6 +1536,7 @@
       selectedBiddingTeamId = "";
       document.getElementById("admBidAmount").value = "";
       renderAll();
+      broadcastInstantState();
       toast("SOLD! " + p.name + " → " + team.name + " (" + fmtINR(amount) + ")");
 
       ROOT_REF.child("players/" + p.id).update({ status: "SOLD", soldPrice: amount, winningTeamId: team.id }).catch(() => {});
@@ -1543,6 +1569,7 @@
       selectedBiddingTeamId = "";
       document.getElementById("admBidAmount").value = "";
       renderAll();
+      broadcastInstantState();
       toast(p.name + " marked UNSOLD.");
 
       ROOT_REF.child("players/" + p.id).update({ status: "UNSOLD", soldPrice: 0, winningTeamId: "" }).catch(() => {});
@@ -1566,36 +1593,110 @@
     }
 
     function renderAll() {
-      document.getElementById("hdrTitle").innerText = STATE.settings.title || "JBPL 2027";
+      document.getElementById("hdrTitle").innerText = STATE.settings.title || "JBPL 2027 AUCTION";
       const st = String(STATE.auction.status || "LIVE").toUpperCase();
       const badge = document.getElementById("hdrStatusBadge");
       badge.className = "live-pill" + (st === "PAUSED" ? " paused" : (st === "COMPLETED" ? " done" : ""));
-      badge.innerText = "● " + st;
+      badge.innerText = st === "LIVE" ? "● LIVE BROADCAST" : ("● " + st);
 
       const totalCount = STATE.players.length;
       const soldCount = STATE.players.filter(p => p.status === "SOLD").length;
       const unsoldCount = STATE.players.filter(p => p.status === "UNSOLD").length;
       const availCount = STATE.players.filter(p => (p.status || "AVAILABLE") === "AVAILABLE").length;
 
-      ["tv", "adm"].forEach(prefix => {
-        document.getElementById(prefix + "StatSold").innerText = soldCount;
-        document.getElementById(prefix + "StatUnsold").innerText = unsoldCount;
-        document.getElementById(prefix + "StatAvail").innerText = availCount;
-        document.getElementById(prefix + "StatStatus").innerText = st;
-      });
+      document.getElementById("tvStatSold").innerText = soldCount;
+      document.getElementById("tvSoldSub").innerText = `${soldCount} / ${totalCount} Completed`;
+      document.getElementById("tvStatUnsold").innerText = unsoldCount;
+      document.getElementById("tvUnsoldSub").innerText = `${unsoldCount} Passed`;
+      document.getElementById("tvStatAvail").innerText = availCount;
+      document.getElementById("tvStatStatus").innerText = st;
+      updateBroadcastClock();
 
-      const tvSoldSub = document.getElementById("tvSoldSub");
-      const tvUnsoldSub = document.getElementById("tvUnsoldSub");
-      if (tvSoldSub) tvSoldSub.innerText = `${soldCount} / ${totalCount} Completed`;
-      if (tvUnsoldSub) tvUnsoldSub.innerText = `${unsoldCount} Passed`;
+      document.getElementById("admStatSold").innerText = soldCount;
+      document.getElementById("admStatUnsold").innerText = unsoldCount;
+      document.getElementById("admStatAvail").innerText = availCount;
+      document.getElementById("admStatStatus").innerText = st;
 
-      const liveVisible = !document.getElementById("viewLive").classList.contains("hidden");
-      const squadsVisible = !document.getElementById("viewSquads").classList.contains("hidden");
-      const adminVisible = !document.getElementById("viewAdmin").classList.contains("hidden");
-      if (liveVisible) renderLiveView();
-      else if (squadsVisible) renderSquadsDashboard();
-      else if (adminVisible && isAdminUnlocked) renderAdminView();
-      else updateBroadcastClock();
+      if (!document.getElementById("viewLive").classList.contains("hidden")) {
+        renderLiveView();
+      }
+      if (!document.getElementById("viewSquads").classList.contains("hidden")) {
+        renderSquadsDashboard();
+      }
+      if (isAdminUnlocked && !document.getElementById("viewAdmin").classList.contains("hidden")) {
+        if (!document.getElementById("admSectionBid").classList.contains("hidden")) {
+          renderBidPanelOnly();
+        } else if (!document.getElementById("admSectionPlayers").classList.contains("hidden")) {
+          renderPlayersTable();
+        } else if (!document.getElementById("admSectionTeams").classList.contains("hidden")) {
+          renderTeamsTable();
+        } else if (!document.getElementById("admSectionReports").classList.contains("hidden")) {
+          renderReports();
+        } else if (!document.getElementById("admSectionSettings").classList.contains("hidden")) {
+          fillSettingsForm();
+        }
+      }
+    }
+
+    function renderBidPanelOnly() {
+      const qIncs = Array.isArray(STATE.settings.quickIncrements) && STATE.settings.quickIncrements.length === 3
+        ? STATE.settings.quickIncrements
+        : [500, 500000, 1000000];
+      document.getElementById("admIncBtn1").innerText = "+" + fmtINR(qIncs[0]);
+      document.getElementById("admIncBtn2").innerText = "+" + fmtINR(qIncs[1]);
+      document.getElementById("admIncBtn3").innerText = "+" + fmtINR(qIncs[2]);
+
+      const queue = getQueuePlayers();
+      const sel = document.getElementById("admQueueSelect");
+      const curId = String(STATE.auction.currentPlayerId || "");
+      sel.innerHTML = `<option value="">-- Choose Player from Queue --</option>` + queue.map((p, idx) => {
+        const active = String(p.id) === curId;
+        const label = (active ? "▶ [ON PODIUM] " : `${idx + 1}. `) + `${p.name} (${p.role} • ${fmtINR(p.basePrice)})`;
+        const style = active ? `style="background:#facc15;color:#091120;font-weight:800;"` : "";
+        return `<option value="${esc(p.id)}" ${active ? "selected" : ""} ${style}>${esc(label)}</option>`;
+      }).join("");
+
+      document.getElementById("admQueueSummary").innerText = `Selectable Queue: ${queue.length} player(s) available/unsold.`;
+
+      const curPlayer = getPlayerById(curId);
+      const leadTeam = getTeamById(STATE.auction.highestTeamId);
+      const podBox = document.getElementById("admCurrentPodiumBox");
+
+      if (!curPlayer) {
+        podBox.innerHTML = `<div style="color:var(--muted);">No player currently on podium. Use Next Player or Queue dropdown.</div>`;
+      } else {
+        const imgHtml = curPlayer.photoUrl
+          ? `<div class="portrait-ring" style="width:64px;height:64px;font-size:1.4rem;"><img src="${esc(curPlayer.photoUrl)}" alt="${esc(curPlayer.name)}"></div>`
+          : `<div class="portrait-ring" style="width:64px;height:64px;font-size:1.4rem;">🏏</div>`;
+        podBox.innerHTML = `
+          <div style="display:flex;gap:12px;align-items:center;">
+            ${imgHtml}
+            <div>
+              <div style="font-size:1.15rem;font-weight:800;">${esc(curPlayer.name)} <span style="color:var(--muted);font-weight:500;">(${esc(curPlayer.role)})</span></div>
+              <div style="font-size:0.88rem;color:var(--muted);margin-top:3px;">Base: ${fmtINR(curPlayer.basePrice)} • Highest: <strong style="color:var(--gold);">${STATE.auction.highestBid ? fmtINR(STATE.auction.highestBid) : "No bids yet"}</strong></div>
+              <div style="font-size:0.88rem;color:#93c5fd;margin-top:2px;">Leading Team: ${leadTeam ? esc(leadTeam.name) : "None"}</div>
+            </div>
+          </div>
+        `;
+      }
+
+      const teamSel = document.getElementById("admTeamSelect");
+      if (selectedBiddingTeamId && !getTeamById(selectedBiddingTeamId)) {
+        selectedBiddingTeamId = "";
+      }
+      teamSel.innerHTML = `<option value="">-- Select Team --</option>` + STATE.teams.map(t =>
+        `<option value="${esc(t.id)}" ${String(t.id) === String(selectedBiddingTeamId) ? "selected" : ""}>${esc(t.name)} (Rem: ${fmtINR(t.remainingBudget)})</option>`
+      ).join("");
+
+      selectBiddingTeam(selectedBiddingTeamId);
+
+      const amtInput = document.getElementById("admBidAmount");
+      if (document.activeElement !== amtInput && (!amtInput.value || Number(amtInput.value) === 0)) {
+        const baseOrHigh = Number(STATE.auction.highestBid) > 0
+          ? Number(STATE.auction.highestBid)
+          : (curPlayer ? Number(curPlayer.basePrice) || 0 : 0);
+        amtInput.value = baseOrHigh;
+      }
     }
 
     function avatarHtml(photoUrl, name, sizePx) {
@@ -1850,86 +1951,11 @@
       }
     }
 
-    function renderAdminBidView() {
-      const qIncs = Array.isArray(STATE.settings.quickIncrements) && STATE.settings.quickIncrements.length === 3
-        ? STATE.settings.quickIncrements
-        : [100000, 500000, 1000000];
-      document.getElementById("admIncBtn1").innerText = "+" + fmtINR(qIncs[0]);
-      document.getElementById("admIncBtn2").innerText = "+" + fmtINR(qIncs[1]);
-      document.getElementById("admIncBtn3").innerText = "+" + fmtINR(qIncs[2]);
-      const cfgInc = Number(STATE.settings.defaultIncrement) || 100000;
-
-      const queue = getQueuePlayers();
-      const sel = document.getElementById("admQueueSelect");
-      const curId = String(STATE.auction.currentPlayerId || "");
-      sel.innerHTML = `<option value="">-- Choose Player from Queue --</option>` + queue.map((p, idx) => {
-        const active = String(p.id) === curId;
-        const label = (active ? "▶ [ON PODIUM] " : `${idx + 1}. `) + `${p.name} (${p.role} • ${fmtINR(p.basePrice)})`;
-        const style = active ? `style="background:#ffd700;color:#091120;font-weight:800;"` : "";
-        return `<option value="${esc(p.id)}" ${active ? "selected" : ""} ${style}>${esc(label)}</option>`;
-      }).join("");
-
-      document.getElementById("admQueueSummary").innerText = `Selectable Queue: ${queue.length} player(s) available/unsold.`;
-
-      const curPlayer = getPlayerById(curId);
-      const leadTeam = getTeamById(STATE.auction.highestTeamId);
-      const podBox = document.getElementById("admCurrentPodiumBox");
-
-      if (!curPlayer) {
-        podBox.innerHTML = `<div style="color:var(--muted);">No player currently on podium. Use Next Player or Queue dropdown.</div>`;
-      } else {
-        podBox.innerHTML = `
-          <div style="display:flex;gap:12px;align-items:center;">
-            ${avatarHtml(curPlayer.photoUrl, curPlayer.name, 64)}
-            <div>
-              <div style="font-size:1.15rem;font-weight:800;">${esc(curPlayer.name)} <span style="color:var(--muted);font-weight:500;">(${esc(curPlayer.role)})</span></div>
-              <div style="font-size:0.88rem;color:var(--muted);margin-top:3px;">Base: ${fmtINR(curPlayer.basePrice)} • Highest: <strong style="color:var(--gold);">${STATE.auction.highestBid ? fmtINR(STATE.auction.highestBid) : "No bids yet"}</strong></div>
-              <div style="font-size:0.88rem;color:#93c5fd;margin-top:2px;">Leading Team: ${leadTeam ? esc(leadTeam.name) : "None"}</div>
-            </div>
-          </div>
-        `;
-      }
-
-      const teamSel = document.getElementById("admTeamSelect");
-      if (selectedBiddingTeamId && !getTeamById(selectedBiddingTeamId)) {
-        selectedBiddingTeamId = "";
-      }
-      teamSel.innerHTML = `<option value="">-- Select Team (Backup Dropdown) --</option>` + STATE.teams.map(t =>
-        `<option value="${esc(t.id)}" ${String(t.id) === String(selectedBiddingTeamId) ? "selected" : ""}>${esc(t.name)} (Rem: ${fmtINR(t.remainingBudget)})</option>`
-      ).join("");
-
-      const teamBtnsEl = document.getElementById("admTeamButtons");
-      teamBtnsEl.innerHTML = STATE.teams.map(t => {
-        const isSel = String(t.id) === String(selectedBiddingTeamId);
-        return `
-          <button type="button" class="team-pick-btn ${isSel ? "selected" : ""}" onclick="selectBiddingTeam('${esc(t.id)}')">
-            <div style="display:flex;align-items:center;gap:9px;">
-              ${teamLogoHtml(t.logoUrl, t.short || t.name, 34)}
-              <div>
-                <div class="t-top">${isSel ? "✓ " : ""}${esc(t.name)} (${esc(t.short || "")})</div>
-                <div class="t-rem">Purse: ${fmtINR(t.remainingBudget)}</div>
-              </div>
-            </div>
-          </button>
-        `;
-      }).join("");
-
-      updateBidControlsLock();
-
-      const amtInput = document.getElementById("admBidAmount");
-      if (document.activeElement !== amtInput && (!amtInput.value || Number(amtInput.value) === 0)) {
-        const baseOrHigh = Number(STATE.auction.highestBid) > 0
-          ? Number(STATE.auction.highestBid) + cfgInc
-          : (curPlayer ? Number(curPlayer.basePrice) || cfgInc : cfgInc);
-        amtInput.value = baseOrHigh;
-      }
-    }
-
     let activeAdminTab = "bid";
 
     function renderAdminView() {
       if (activeAdminTab === "bid") {
-        renderAdminBidView();
+        renderBidPanelOnly();
       } else if (activeAdminTab === "players") {
         renderPlayersTable();
       } else if (activeAdminTab === "teams") {
