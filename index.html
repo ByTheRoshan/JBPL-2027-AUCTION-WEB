@@ -292,10 +292,10 @@
             <input class="input" type="number" id="admBidAmount" step="1000" />
           </div>
           <div class="inc-row">
-            <button class="btn btn-blue" type="button" onclick="addIncrement(100000)">+₹1 Lakh</button>
-            <button class="btn btn-blue" type="button" onclick="addIncrement(500000)">+₹5 Lakhs</button>
-            <button class="btn btn-blue" type="button" onclick="addIncrement(1000000)">+₹10 Lakhs</button>
-            <button class="btn" id="admCfgIncBtn" type="button" onclick="addConfiguredIncrement()">+Config</button>
+            <button class="btn btn-blue" id="admIncBtn1" type="button" onclick="applyQuickInc(0)">+₹1,00,000</button>
+            <button class="btn btn-blue" id="admIncBtn2" type="button" onclick="applyQuickInc(1)">+₹5,00,000</button>
+            <button class="btn btn-blue" id="admIncBtn3" type="button" onclick="applyQuickInc(2)">+₹10,00,000</button>
+            <button class="btn" id="admCfgIncBtn" type="button" onclick="openIncConfigModal()">⚙️ Config</button>
           </div>
           <button class="btn btn-gold" style="width:100%;padding:12px;font-size:1rem;" type="button" onclick="submitBid()">Submit Bid</button>
           <div class="action-row">
@@ -463,6 +463,29 @@
     </div>
   </div>
 
+  <!-- INCREMENT CONFIG MODAL -->
+  <div id="incConfigModal" class="modal-backdrop hidden">
+    <div class="modal-box" style="max-width:400px;">
+      <div class="card-title">Edit Quick Bid Buttons</div>
+      <div class="field">
+        <label>Button 1 Amount (₹)</label>
+        <input class="input" type="number" id="cfgInc1" step="100" />
+      </div>
+      <div class="field">
+        <label>Button 2 Amount (₹)</label>
+        <input class="input" type="number" id="cfgInc2" step="100" />
+      </div>
+      <div class="field">
+        <label>Button 3 Amount (₹)</label>
+        <input class="input" type="number" id="cfgInc3" step="100" />
+      </div>
+      <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px;">
+        <button class="btn" type="button" onclick="closeIncConfigModal()">Cancel</button>
+        <button class="btn btn-gold" type="button" onclick="saveIncConfig()">Save Buttons</button>
+      </div>
+    </div>
+  </div>
+
   <div id="toast"></div>
 
   <script>
@@ -487,6 +510,7 @@
         title: "JBPL 2027",
         defaultBasePrice: 1000000,
         defaultIncrement: 100000,
+        quickIncrements: [100000, 500000, 1000000],
         adminPin: DEFAULT_PIN
       },
       auction: {
@@ -533,6 +557,7 @@
           title: "JBPL 2027",
           defaultBasePrice: 1000000,
           defaultIncrement: 100000,
+          quickIncrements: [100000, 500000, 1000000],
           adminPin: DEFAULT_PIN
         },
         auction: {
@@ -578,6 +603,7 @@
         title: "JBPL 2027",
         defaultBasePrice: 1000000,
         defaultIncrement: 100000,
+        quickIncrements: [100000, 500000, 1000000],
         adminPin: DEFAULT_PIN
       }, val.settings || {});
 
@@ -704,8 +730,13 @@
     }
 
     function renderAdminView() {
+      const qIncs = Array.isArray(STATE.settings.quickIncrements) && STATE.settings.quickIncrements.length === 3
+        ? STATE.settings.quickIncrements
+        : [100000, 500000, 1000000];
+      document.getElementById("admIncBtn1").innerText = "+" + fmtINR(qIncs[0]);
+      document.getElementById("admIncBtn2").innerText = "+" + fmtINR(qIncs[1]);
+      document.getElementById("admIncBtn3").innerText = "+" + fmtINR(qIncs[2]);
       const cfgInc = Number(STATE.settings.defaultIncrement) || 100000;
-      document.getElementById("admCfgIncBtn").innerText = `+${fmtINR(cfgInc)} (Cfg)`;
 
       const queue = getQueuePlayers();
       const sel = document.getElementById("admQueueSelect");
@@ -832,8 +863,38 @@
       el.value = cur + Number(inc);
     }
 
-    function addConfiguredIncrement() {
-      addIncrement(Number(STATE.settings.defaultIncrement) || 100000);
+    function applyQuickInc(index) {
+      const qIncs = Array.isArray(STATE.settings.quickIncrements) && STATE.settings.quickIncrements.length === 3
+        ? STATE.settings.quickIncrements
+        : [100000, 500000, 1000000];
+      addIncrement(Number(qIncs[index]) || 0);
+    }
+
+    function openIncConfigModal() {
+      const qIncs = Array.isArray(STATE.settings.quickIncrements) && STATE.settings.quickIncrements.length === 3
+        ? STATE.settings.quickIncrements
+        : [100000, 500000, 1000000];
+      document.getElementById("cfgInc1").value = qIncs[0];
+      document.getElementById("cfgInc2").value = qIncs[1];
+      document.getElementById("cfgInc3").value = qIncs[2];
+      document.getElementById("incConfigModal").classList.remove("hidden");
+    }
+
+    function closeIncConfigModal() {
+      document.getElementById("incConfigModal").classList.add("hidden");
+    }
+
+    async function saveIncConfig() {
+      const b1 = Number(document.getElementById("cfgInc1").value) || 0;
+      const b2 = Number(document.getElementById("cfgInc2").value) || 0;
+      const b3 = Number(document.getElementById("cfgInc3").value) || 0;
+      if (b1 <= 0 || b2 <= 0 || b3 <= 0) {
+        toast("All three button amounts must be greater than 0.", true);
+        return;
+      }
+      await ROOT_REF.child("settings/quickIncrements").set([b1, b2, b3]);
+      closeIncConfigModal();
+      toast("Quick bid buttons updated!");
     }
 
     async function submitBid() {
