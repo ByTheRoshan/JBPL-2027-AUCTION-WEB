@@ -186,6 +186,96 @@
     .team-pick-btn.selected .t-top { color: var(--gold); }
     .team-pick-btn .t-rem { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
 
+      /* Broadcast Top KPI Cards */
+    .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 18px; }
+    @media (max-width: 980px) { .kpi-grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 540px) { .kpi-grid { grid-template-columns: 1fr; } }
+    .kpi-card {
+      background: linear-gradient(180deg, rgba(16, 30, 53, 0.95), rgba(11, 21, 39, 0.95));
+      border: 1px solid var(--border); border-radius: 14px; padding: 15px 18px;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .kpi-title { font-size: 0.72rem; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: 0.8px; }
+    .kpi-num { font-size: 1.75rem; font-weight: 900; color: #fff; margin-top: 4px; line-height: 1.1; }
+    .kpi-num.gold { color: var(--gold); }
+    .kpi-sub { font-size: 0.78rem; color: var(--muted); margin-top: 5px; }
+    .kpi-sub span.green-txt { color: #4ade80; font-weight: 700; }
+    .kpi-icon-box {
+      width: 40px; height: 40px; border-radius: 10px;
+      background: rgba(30, 52, 90, 0.65); border: 1px solid rgba(148, 163, 184, 0.18);
+      display: flex; align-items: center; justify-content: center; color: #60a5fa; font-size: 1.05rem;
+      flex-shrink: 0;
+    }
+    .kpi-icon-box.gold-box { color: var(--gold); background: rgba(250, 204, 21, 0.12); border-color: rgba(250, 204, 21, 0.25); }
+
+    /* Stadium Stage Podium */
+    .stadium-stage {
+      position: relative; border-radius: 14px; overflow: hidden; padding: 22px;
+      border: 1px solid rgba(250, 204, 21, 0.22);
+      background:
+        radial-gradient(circle at 75% 20%, rgba(56, 189, 248, 0.22), transparent 45%),
+        radial-gradient(circle at 20% 80%, rgba(250, 204, 21, 0.14), transparent 50%),
+        linear-gradient(160deg, #0b1931 0%, #071020 60%, #0b2226 100%);
+    }
+    .stadium-stage::after {
+      content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 54px;
+      background: linear-gradient(180deg, rgba(16, 185, 129, 0.04), rgba(16, 185, 129, 0.22));
+      pointer-events: none;
+    }
+    .podium-top { position: relative; z-index: 2; display: flex; gap: 22px; align-items: center; flex-wrap: wrap; }
+    .portrait-ring {
+      width: 152px; height: 152px; border-radius: 50%;
+      border: 3px solid var(--gold);
+      box-shadow: 0 0 28px rgba(250, 204, 21, 0.28), inset 0 0 18px rgba(0, 0, 0, 0.55);
+      background: #091426; display: flex; align-items: center; justify-content: center;
+      overflow: hidden; flex-shrink: 0; font-size: 3.2rem;
+    }
+    .portrait-ring img { width: 100%; height: 100%; object-fit: cover; object-position: top center; display: block; }
+    .id-chip {
+      position: relative; z-index: 2; margin-top: 8px; display: inline-block;
+      background: #091222; border: 1px solid var(--border); color: var(--muted);
+      padding: 3px 10px; border-radius: 999px; font-size: 0.72rem; font-weight: 700;
+    }
+    .id-chip strong { color: #e2e8f0; }
+
+    .role-pill {
+      display: inline-block; background: rgba(250, 204, 21, 0.16); color: var(--gold);
+      border: 1px solid rgba(250, 204, 21, 0.45); padding: 3px 11px; border-radius: 999px;
+      font-size: 0.72rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.7px; margin-bottom: 8px;
+    }
+    .player-name { font-size: 2rem; font-weight: 900; letter-spacing: 0.2px; line-height: 1.15; }
+    .player-style { color: #cbd5e1; font-size: 0.92rem; margin-top: 5px; }
+    .stat-pills-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .stat-pill {
+      background: rgba(15, 29, 53, 0.85); border: 1px solid rgba(148, 163, 184, 0.25);
+      color: #e2e8f0; padding: 5px 11px; border-radius: 8px; font-size: 0.78rem; font-weight: 700;
+    }
+
+    /* Team Purse Rows & Empty Activity */
+    .purse-row {
+      background: rgba(15, 28, 52, 0.78); border: 1px solid rgba(148, 163, 184, 0.16);
+      border-radius: 12px; padding: 11px 14px; margin-bottom: 10px;
+    }
+    .purse-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .purse-left { display: flex; align-items: center; gap: 11px; min-width: 0; }
+    .purse-name { font-weight: 800; font-size: 0.94rem; color: #f8fafc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .purse-short { color: var(--muted); font-weight: 700; font-size: 0.84rem; }
+    .purse-amt { font-weight: 900; font-size: 1rem; color: var(--gold); white-space: nowrap; }
+    .purse-bar-wrap { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+    .purse-pct { font-size: 0.72rem; color: var(--muted); width: 34px; text-align: right; }
+    .purse-track { flex: 1; height: 5px; border-radius: 999px; background: rgba(148, 163, 184, 0.18); overflow: hidden; }
+    .purse-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #eab308, #facc15); }
+
+    .empty-activity {
+      border: 1px dashed rgba(148, 163, 184, 0.25); border-radius: 12px;
+      padding: 24px 16px; text-align: center; color: var(--muted);
+    }
+    .activity-item {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 9px 12px; border-radius: 9px; background: rgba(16, 30, 55, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.14); margin-bottom: 8px; font-size: 0.86rem;
+    }
+
   </style>
 </head>
 <body>
@@ -221,32 +311,64 @@
   </section>
 
   <!-- PUBLIC LIVE BROADCAST VIEW -->
-  <main id="viewLive" class="container hidden">
-    <div class="stats-grid">
-      <div class="stat-card"><div class="stat-label">Sold Players</div><div class="stat-val" id="tvStatSold">0</div></div>
-      <div class="stat-card"><div class="stat-label">Unsold Players</div><div class="stat-val" id="tvStatUnsold">0</div></div>
-      <div class="stat-card"><div class="stat-label">Available Pool</div><div class="stat-val" id="tvStatAvail">0</div></div>
-      <div class="stat-card"><div class="stat-label">Auction Status</div><div class="stat-val" id="tvStatStatus">LIVE</div></div>
+  <main id="viewLive" class="container">
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <div>
+          <div class="kpi-title">SOLD PLAYERS</div>
+          <div class="kpi-num" id="tvStatSold">0</div>
+          <div class="kpi-sub" id="tvSoldSub">0 / 0 Completed</div>
+        </div>
+        <div class="kpi-icon-box">🔨</div>
+      </div>
+
+      <div class="kpi-card">
+        <div>
+          <div class="kpi-title">UNSOLD PLAYERS</div>
+          <div class="kpi-num" id="tvStatUnsold">0</div>
+          <div class="kpi-sub" id="tvUnsoldSub">0 Passed</div>
+        </div>
+        <div class="kpi-icon-box">✕</div>
+      </div>
+
+      <div class="kpi-card">
+        <div>
+          <div class="kpi-title">AVAILABLE POOL</div>
+          <div class="kpi-num" id="tvStatAvail">0</div>
+          <div class="kpi-sub" id="tvAvailSub">Set 1 • Players</div>
+        </div>
+        <div class="kpi-icon-box">👥</div>
+      </div>
+
+      <div class="kpi-card">
+        <div>
+          <div class="kpi-title">AUCTION STATUS</div>
+          <div class="kpi-num gold" id="tvStatStatus">LIVE</div>
+          <div class="kpi-sub"><span class="green-txt" id="tvClockText">00:00:00</span></div>
+        </div>
+        <div class="kpi-icon-box gold-box">((•))</div>
+      </div>
     </div>
 
     <div class="tv-grid">
       <section class="card">
-        <div class="card-title">Current Podium Player</div>
+        <div class="card-title">CURRENT PODIUM PLAYER • ON THE BLOCK</div>
         <div id="tvPodiumBody"></div>
       </section>
 
       <aside>
         <section class="card">
-          <div class="card-title">Team Budgets & Remaining Purse</div>
+          <div class="card-title">TEAM BUDGETS & REMAINING PURSE</div>
           <div id="tvTeamsList"></div>
         </section>
         <section class="card">
-          <div class="card-title">Recent Bid Activity</div>
+          <div class="card-title">RECENT BID ACTIVITY</div>
           <div id="tvBidsList"></div>
         </section>
       </aside>
     </div>
   </main>
+
 
   <!-- ADMIN PANEL VIEW -->
   <main id="viewAdmin" class="container hidden">
@@ -685,6 +807,12 @@
         document.getElementById(prefix + "StatStatus").innerText = st;
       });
 
+      const tvSoldSub = document.getElementById("tvSoldSub");
+      const tvUnsoldSub = document.getElementById("tvUnsoldSub");
+      if (tvSoldSub) tvSoldSub.innerText = `${soldCount} / ${STATE.players.length} Completed`;
+      if (tvUnsoldSub) tvUnsoldSub.innerText = `${unsoldCount} Passed`;
+      updateBroadcastClock();
+
       renderLiveView();
       if (isAdminUnlocked) {
         renderAdminView();
@@ -730,39 +858,84 @@
       reader.readAsDataURL(file);
     }
 
+    function updateBroadcastClock() {
+      const el = document.getElementById("tvClockText");
+      if (!el) return;
+      const start = Number(STATE.auction && STATE.auction.startedAt) || Date.now();
+      const elapsedSec = Math.max(0, Math.floor((Date.now() - start) / 1000));
+      const hh = String(Math.floor(elapsedSec / 3600)).padStart(2, "0");
+      const mm = String(Math.floor((elapsedSec % 3600) / 60)).padStart(2, "0");
+      const ss = String(elapsedSec % 60).padStart(2, "0");
+      el.innerText = `${hh}:${mm}:${ss}`;
+    }
+    setInterval(updateBroadcastClock, 1000);
+
     function renderLiveView() {
+      const totalCount = STATE.players.length;
+      const soldCount = STATE.players.filter(p => p.status === "SOLD").length;
+      const unsoldCount = STATE.players.filter(p => p.status === "UNSOLD").length;
+      if (document.getElementById("tvSoldSub")) {
+        document.getElementById("tvSoldSub").innerText = `${soldCount} / ${totalCount} Completed`;
+      }
+      if (document.getElementById("tvUnsoldSub")) {
+        document.getElementById("tvUnsoldSub").innerText = `${unsoldCount} Passed`;
+      }
+      updateBroadcastClock();
+
       const curPlayer = getPlayerById(STATE.auction.currentPlayerId);
       const leadTeam = getTeamById(STATE.auction.highestTeamId);
       const podEl = document.getElementById("tvPodiumBody");
 
       if (!curPlayer) {
-        podEl.innerHTML = `<div style="padding:36px;text-align:center;color:var(--muted);">No active player on podium right now.</div>`;
+        podEl.innerHTML = `<div class="stadium-stage"><div style="padding:36px;text-align:center;color:var(--muted);">No active player on podium right now.</div></div>`;
       } else {
         const baseAmt = Number(curPlayer.basePrice) || 0;
         const highAmt = Number(STATE.auction.highestBid) || 0;
         const displayHigh = highAmt > 0 ? fmtINR(highAmt) : fmtINR(baseAmt);
-        const leadText = leadTeam ? `Leading: ${esc(leadTeam.name)} (${esc(leadTeam.short)})` : "No Bids Yet";
+        const leadSub = leadTeam
+          ? `🔨 Leading: ${esc(leadTeam.name)} (${esc(leadTeam.short || "")})`
+          : `🔨 No Bids Yet • Waiting for opening bid on ${esc(curPlayer.name)} (${esc(curPlayer.id)})`;
+
+        if (document.getElementById("tvAvailSub")) {
+          document.getElementById("tvAvailSub").innerText = `Set 1 • ${curPlayer.role || "Players"}`;
+        }
+
+        const pills = String(curPlayer.stats || "")
+          .split(",")
+          .map(s => s.trim())
+          .filter(Boolean)
+          .map(s => `<span class="stat-pill">${esc(s)}</span>`)
+          .join("");
+
+        const imgHtml = curPlayer.photoUrl
+          ? `<div class="portrait-ring"><img src="${esc(curPlayer.photoUrl)}" alt="${esc(curPlayer.name)}"></div>`
+          : `<div class="portrait-ring">🏏</div>`;
 
         podEl.innerHTML = `
-          <div class="podium-top">
-            ${avatarHtml(curPlayer.photoUrl, curPlayer.name, 116)}
-            <div>
-              <div class="role-badge">${esc(curPlayer.role || "Player")}</div>
-              <div class="player-name">${esc(curPlayer.name)}</div>
-              <div class="player-meta">${esc(curPlayer.style || "")}</div>
-              ${curPlayer.stats ? `<div class="player-meta" style="color:#cbd5e1;margin-top:6px;">📊 ${esc(curPlayer.stats)}</div>` : ""}
+          <div class="stadium-stage">
+            <div class="podium-top">
+              <div style="text-align:center;">
+                ${imgHtml}
+                <div><span class="id-chip">ID: <strong>${esc(curPlayer.id)}</strong> • ${esc(curPlayer.status || "AVAILABLE")}</span></div>
+              </div>
+              <div style="flex:1;min-width:220px;">
+                <div class="role-pill">${esc(curPlayer.role || "Player")}</div>
+                <div class="player-name">${esc(curPlayer.name)}</div>
+                <div class="player-style">${esc(curPlayer.style || "")}</div>
+                ${pills ? `<div class="stat-pills-row">${pills}</div>` : ""}
+              </div>
             </div>
-          </div>
-          <div class="bid-boxes">
-            <div class="bid-box">
-              <div class="lbl">Base Price</div>
-              <div class="amt">${fmtINR(baseAmt)}</div>
-              <div class="sub">ID: ${esc(curPlayer.id)} • ${esc(curPlayer.status || "AVAILABLE")}</div>
-            </div>
-            <div class="bid-box highlight">
-              <div class="lbl">Current Highest Bid</div>
-              <div class="amt">${displayHigh}</div>
-              <div class="sub">${leadText}</div>
+            <div class="bid-boxes">
+              <div class="bid-box">
+                <div class="lbl">BASE PRICE</div>
+                <div class="amt">${fmtINR(baseAmt)}</div>
+                <div class="sub">Reserve Price • ${esc(curPlayer.status || "AVAILABLE")}</div>
+              </div>
+              <div class="bid-box highlight">
+                <div class="lbl">CURRENT HIGHEST BID</div>
+                <div class="amt">${displayHigh}</div>
+                <div class="sub">${leadSub}</div>
+              </div>
             </div>
           </div>
         `;
@@ -770,24 +943,50 @@
 
       const teamsEl = document.getElementById("tvTeamsList");
       teamsEl.innerHTML = STATE.teams.length
-        ? STATE.teams.map(t => `
-            <div class="list-item">
-              <div style="display:flex;align-items:center;gap:10px;">${teamLogoHtml(t.logoUrl, t.short || t.name, 36)}<div><strong>${esc(t.name)}</strong> <span style="color:var(--muted);">(${esc(t.short || "")})</span></div></div>
-              <div style="font-weight:700;color:var(--gold);">${fmtINR(t.remainingBudget)}</div>
-            </div>
-          `).join("")
-        : `<div style="color:var(--muted);">No teams added.</div>`;
+        ? STATE.teams.map(t => {
+            const total = Math.max(1, Number(t.totalBudget) || 1);
+            const rem = Math.max(0, Number(t.remainingBudget) || 0);
+            const pct = Math.min(100, Math.round((rem / total) * 100));
+            const logoPart = typeof teamLogoHtml === "function"
+              ? teamLogoHtml(t.logoUrl, t.short || t.name, 42)
+              : `<div class="avatar-ring">${esc((t.short || t.name || "TM").slice(0, 3).toUpperCase())}</div>`;
+            return `
+              <div class="purse-row">
+                <div class="purse-top">
+                  <div class="purse-left">
+                    ${logoPart}
+                    <div class="purse-name">${esc(t.name)} <span class="purse-short">(${esc(t.short || "")})</span></div>
+                  </div>
+                  <div class="purse-amt">${fmtINR(rem)}</div>
+                </div>
+                <div class="purse-bar-wrap">
+                  <span class="purse-pct">${pct}%</span>
+                  <div class="purse-track"><div class="purse-fill" style="width:${pct}%;"></div></div>
+                </div>
+              </div>
+            `;
+          }).join("")
+        : `<div class="empty-activity">No teams added.</div>`;
 
       const bidsEl = document.getElementById("tvBidsList");
-      const recent = STATE.bids.slice(0, 8);
-      bidsEl.innerHTML = recent.length
-        ? recent.map(b => `
-            <div class="list-item">
-              <div><strong>${esc(b.playerName || "")}</strong> → ${esc(b.teamName || b.type || "")}</div>
-              <div style="font-weight:700;color:#4ade80;">${b.amount ? fmtINR(b.amount) : esc(b.type || "")}</div>
-            </div>
-          `).join("")
-        : `<div style="color:var(--muted);">No bid activity yet.</div>`;
+      const recent = STATE.bids.slice(0, 6);
+      if (!recent.length) {
+        const pLabel = curPlayer ? `${esc(curPlayer.name)} (${esc(curPlayer.id)})` : "the podium player";
+        bidsEl.innerHTML = `
+          <div class="empty-activity">
+            <div style="font-size:1.3rem;margin-bottom:6px;">🔨</div>
+            <div style="font-weight:700;color:#cbd5e1;">No bid activity yet.</div>
+            <div style="font-size:0.8rem;margin-top:4px;">Waiting for bids to open on ${pLabel}</div>
+          </div>
+        `;
+      } else {
+        bidsEl.innerHTML = recent.map(b => `
+          <div class="activity-item">
+            <div><strong>${esc(b.playerName || "")}</strong> → ${esc(b.teamName || b.type || "")}</div>
+            <div style="font-weight:800;color:#4ade80;">${b.amount ? fmtINR(b.amount) : esc(b.type || "")}</div>
+          </div>
+        `).join("");
+      }
     }
 
     function renderAdminView() {
@@ -906,7 +1105,11 @@
 
     async function setAuctionStatus(newStatus) {
       await pushUndoSnapshot("Status -> " + newStatus);
-      await ROOT_REF.child("auction/status").set(newStatus);
+      const updates = { status: newStatus };
+      if (String(newStatus).toUpperCase() === "LIVE" && !Number(STATE.auction.startedAt)) {
+        updates.startedAt = Date.now();
+      }
+      await ROOT_REF.child("auction").update(updates);
       toast("Auction status: " + newStatus);
     }
 
