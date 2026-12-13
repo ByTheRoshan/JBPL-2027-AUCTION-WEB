@@ -1218,7 +1218,6 @@
     };
 
     let isAdminUnlocked = sessionStorage.getItem("jbpl_admin_ok") === "1";
-    let isFirstLoad = true;
     let selectedBiddingTeamId = "";
 
     function esc(s) {
@@ -1284,36 +1283,272 @@
       return Object.keys(obj).map(k => Object.assign({ id: k }, obj[k]));
     }
 
-    ROOT_REF.on("value", (snap) => {
-      const val = snap.val();
-      if (isFirstLoad) {
-        isFirstLoad = false;
-        if (seedInitialDataIfEmpty(val)) return;
+    // ==========================================
+    // 1. SEPARATE LIGHTWEIGHT FIREBASE LISTENERS
+    // ==========================================
+    let initChecked = false;
+    ROOT_REF.child("players").once("value", (snap) => {
+      if (!initChecked) {
+        initChecked = true;
+        if (!snap.val() || Object.keys(snap.val()).length === 0) {
+          seedInitialDataIfEmpty(null);
+        }
       }
-      if (!val) return;
+    });
 
-      STATE.settings = Object.assign({
-        title: "JBPL 2027",
-        defaultBasePrice: 1000000,
-        defaultIncrement: 100000,
-        quickIncrements: [100000, 500000, 1000000],
-        adminPin: DEFAULT_PIN
-      }, val.settings || {});
+    ROOT_REF.child("settings").on("value", (snap) => {
+      if (snap.val()) {
+        STATE.settings = Object.assign(STATE.settings, snap.val());
+        renderAll();
+      }
+    });
 
-      STATE.auction = Object.assign({
-        status: "LIVE",
-        currentPlayerId: "",
-        highestBid: 0,
-        highestTeamId: ""
-      }, val.auction || {});
+    ROOT_REF.child("auction").on("value", (snap) => {
+      if (snap.val()) {
+        STATE.auction = Object.assign(STATE.auction, snap.val());
+        renderAll();
+      }
+    });
 
-      STATE.players = objToArray(val.players);
-      STATE.teams = objToArray(val.teams);
-      STATE.bids = objToArray(val.bids).sort((a, b) => (b.ts || 0) - (a.ts || 0));
-      STATE.undoStack = Array.isArray(val.undoStack) ? val.undoStack : [];
-
+    ROOT_REF.child("players").on("value", (snap) => {
+      STATE.players = objToArray(snap.val());
       renderAll();
     });
+
+    ROOT_REF.child("teams").on("value", (snap) => {
+      STATE.teams = objToArray(snap.val());
+      renderAll();
+    });
+
+    ROOT_REF.child("bids").limitToLast(15).on("value", (snap) => {
+      STATE.bids = objToArray(snap.val()).sort((a, b) => (b.ts || 0) - (a.ts || 0));
+      if (!document.getElementById("viewLive").classList.contains("hidden")) {
+        renderLiveView();
+      }
+    });
+
+    // ==========================================
+    // 2. LOCAL MEMORY-ONLY UNDO (NO HEAVY UPLOAD)
+    // ==========================================
+    function pushUndoSnapshot(label) {
+      const snap = {
+        ts: Date.now(),
+        label: label || "Action",
+        auction: JSON.parse(JSON.stringify(STATE.auction)),
+        players: JSON.parse(JSON.stringify(STATE.players)),
+        teams: JSON.parse(JSON.stringify(STATE.teams))
+      };
+      STATE.undoStack = STATE.undoStack.slice(-14).concat([snap]);
+    }
+
+    function undoLastAction() {
+      if (!STATE.undoStack.length) {
+        toast("Nothing to undo.", true);
+        return;
+      }
+      const last = STATE.undoStack.pop();
+      STATE.auction = last.auction;
+      STATE.players = last.players;
+      STATE.teams = last.teams;
+      selectedBiddingTeamId = "";
+      renderAll();
+      toast("Undid: " + last.label);
+
+      const playersObj = {};
+      (last.players || []).forEach(p => { playersObj[p.id] = p; });
+      const teamsObj = {};
+      (last.teams || []).forEach(t => { teamsObj[t.id] = t; });
+
+      ROOT_REF.update({
+        auction: last.auction,
+        players: playersObj,
+        teams: teamsObj
+      }).catch(() => {});
+    }
+
+    // ==========================================
+    // 3. INSTANT 0ms OPTIMISTIC ACTIONS
+    // ==========================================
+    function setAuctionStatus(newStatus) {
+      const curSt = String(STATE.auction.status || "LIVE").toUpperCase();
+      let baseElapsed = Number(STATE.auction.elapsedSec) || 0;
+      if (curSt === "LIVE" && STATE.auction.startedAt) {
+        baseElapsed += Math.max(0, Math.floor((Date.now() - Number(STATE.auction.startedAt)) / 1000));
+      }
+      const newStartedAt = newStatus === "LIVE" ? Date.now() : 0;
+
+      pushUndoSnapshot("Status -> " + newStatus);
+      STATE.auction.status = newStatus;
+      STATE.auction.elapsedSec = baseElapsed;
+      STATE.auction.startedAt = newStartedAt;
+      renderAll();
+      toast("Auction status: " + newStatus);
+
+      ROOT_REF.child("auction").update({
+        status: newStatus,
+        elapsedSec: baseElapsed,
+        startedAt: newStartedAt
+      }).catch(() => {});
+    }
+
+    function selectPlayerById(playerId) {
+      if (!playerId) return;
+      const p = getPlayerById(playerId);
+      if (!p) return;
+
+      pushUndoSnapshot("Podium -> " + p.name);
+      STATE.auction.currentPlayerId = p.id;
+      STATE.auction.highestBid = 0;
+      STATE.auction.highestTeamId = "";
+      selectedBiddingTeamId = "";
+      document.getElementById("admBidAmount").value = Number(p.basePrice) || 0;
+      renderAll();
+      toast("On podium: " + p.name);
+
+      ROOT_REF.child("auction").update({
+        currentPlayerId: p.id,
+        highestBid: 0,
+        highestTeamId: ""
+      }).catch(() => {});
+    }
+
+    function stepPlayer(dir) {
+      const queue = getQueuePlayers();
+      if (!queue.length) {
+        toast("No available/unsold players in queue.", true);
+        return;
+      }
+      const idx = queue.findIndex(p => String(p.id) === String(STATE.auction.currentPlayerId));
+      const nextIdx = idx === -1
+        ? (dir < 0 ? queue.length - 1 : 0)
+        : (idx + dir + queue.length) % queue.length;
+      selectPlayerById(queue[nextIdx].id);
+    }
+
+    function addIncrement(inc) {
+      if (!selectedBiddingTeamId || !getTeamById(selectedBiddingTeamId)) {
+        toast("Select a team first!", true);
+        return;
+      }
+      const p = getPlayerById(STATE.auction.currentPlayerId);
+      const base = p ? (Number(p.basePrice) || 0) : 0;
+      const high = Number(STATE.auction.highestBid) || 0;
+      const el = document.getElementById("admBidAmount");
+      const rawVal = Number(el.value) || 0;
+      const baseline = Math.max(rawVal, high, base);
+      el.value = baseline + Number(inc);
+    }
+
+    function submitBid() {
+      const p = getPlayerById(STATE.auction.currentPlayerId);
+      if (!p) { toast("Select a player on podium first.", true); return; }
+      if (p.status === "SOLD") { toast("Player is already SOLD.", true); return; }
+
+      const teamId = selectedBiddingTeamId || document.getElementById("admTeamSelect").value;
+      const team = getTeamById(teamId);
+      if (!team) { toast("Please choose a bidding team.", true); return; }
+
+      const amount = Number(document.getElementById("admBidAmount").value) || 0;
+      const base = Number(p.basePrice) || 0;
+      const currentHigh = Number(STATE.auction.highestBid) || 0;
+
+      if (amount < base) { toast("Bid cannot be less than Base Price (" + fmtINR(base) + ").", true); return; }
+      if (currentHigh > 0 && amount <= currentHigh) { toast("Bid must be higher than " + fmtINR(currentHigh) + ".", true); return; }
+      if (amount > Number(team.remainingBudget || 0)) { toast("Insufficient budget for " + team.name + "!", true); return; }
+
+      const bidRecord = {
+        ts: Date.now(),
+        playerId: p.id,
+        playerName: p.name,
+        teamId: team.id,
+        teamName: team.name,
+        amount: amount,
+        type: "BID"
+      };
+
+      pushUndoSnapshot("Bid " + fmtINR(amount) + " by " + team.short);
+      STATE.auction.highestBid = amount;
+      STATE.auction.highestTeamId = team.id;
+      STATE.bids.unshift(bidRecord);
+      renderAll();
+      toast("Bid: " + fmtINR(amount) + " (" + team.short + ")");
+
+      ROOT_REF.child("auction").update({ highestBid: amount, highestTeamId: team.id }).catch(() => {});
+      ROOT_REF.child("bids").push(bidRecord).catch(() => {});
+    }
+
+    function markSold() {
+      const p = getPlayerById(STATE.auction.currentPlayerId);
+      if (!p) { toast("No active player on podium.", true); return; }
+      if (p.status === "SOLD") { toast("Already SOLD.", true); return; }
+
+      const amount = Number(STATE.auction.highestBid) || 0;
+      const team = getTeamById(STATE.auction.highestTeamId);
+      if (!team || amount <= 0) { toast("Submit a valid bid before marking SOLD.", true); return; }
+
+      const rem = Number(team.remainingBudget) || 0;
+      if (amount > rem) { toast("Team balance is less than bid amount!", true); return; }
+
+      pushUndoSnapshot("SOLD " + p.name + " to " + team.short);
+      p.status = "SOLD";
+      p.soldPrice = amount;
+      p.winningTeamId = team.id;
+      team.remainingBudget = rem - amount;
+
+      const soldRecord = {
+        ts: Date.now(),
+        playerId: p.id,
+        playerName: p.name,
+        teamId: team.id,
+        teamName: team.name,
+        amount: amount,
+        type: "SOLD"
+      };
+      STATE.bids.unshift(soldRecord);
+      STATE.auction.currentPlayerId = "";
+      STATE.auction.highestBid = 0;
+      STATE.auction.highestTeamId = "";
+      selectedBiddingTeamId = "";
+      document.getElementById("admBidAmount").value = "";
+      renderAll();
+      toast("SOLD! " + p.name + " → " + team.name + " (" + fmtINR(amount) + ")");
+
+      ROOT_REF.child("players/" + p.id).update({ status: "SOLD", soldPrice: amount, winningTeamId: team.id }).catch(() => {});
+      ROOT_REF.child("teams/" + team.id + "/remainingBudget").set(rem - amount).catch(() => {});
+      ROOT_REF.child("bids").push(soldRecord).catch(() => {});
+      ROOT_REF.child("auction").update({ currentPlayerId: "", highestBid: 0, highestTeamId: "" }).catch(() => {});
+    }
+
+    function markUnsold() {
+      const p = getPlayerById(STATE.auction.currentPlayerId);
+      if (!p) { toast("No active player on podium.", true); return; }
+
+      pushUndoSnapshot("UNSOLD " + p.name);
+      p.status = "UNSOLD";
+      p.soldPrice = 0;
+      p.winningTeamId = "";
+
+      const unsoldRecord = {
+        ts: Date.now(),
+        playerId: p.id,
+        playerName: p.name,
+        teamName: "-",
+        amount: 0,
+        type: "UNSOLD"
+      };
+      STATE.bids.unshift(unsoldRecord);
+      STATE.auction.currentPlayerId = "";
+      STATE.auction.highestBid = 0;
+      STATE.auction.highestTeamId = "";
+      selectedBiddingTeamId = "";
+      document.getElementById("admBidAmount").value = "";
+      renderAll();
+      toast(p.name + " marked UNSOLD.");
+
+      ROOT_REF.child("players/" + p.id).update({ status: "UNSOLD", soldPrice: 0, winningTeamId: "" }).catch(() => {});
+      ROOT_REF.child("bids").push(unsoldRecord).catch(() => {});
+      ROOT_REF.child("auction").update({ currentPlayerId: "", highestBid: 0, highestTeamId: "" }).catch(() => {});
+    }
 
     function getPlayerById(id) {
       return STATE.players.find(p => String(p.id) === String(id)) || null;
@@ -1688,7 +1923,6 @@
           : (curPlayer ? Number(curPlayer.basePrice) || cfgInc : cfgInc);
         amtInput.value = baseOrHigh;
       }
-
     }
 
     let activeAdminTab = "bid";
@@ -1705,98 +1939,6 @@
       } else if (activeAdminTab === "settings") {
         fillSettingsForm();
       }
-    }
-
-    function pushUndoSnapshot(label) {
-      const lightPlayers = STATE.players.map(p => {
-        const copy = Object.assign({}, p);
-        delete copy.photoUrl;
-        return copy;
-      });
-      const snap = {
-        ts: Date.now(),
-        label: label || "Action",
-        auction: Object.assign({}, STATE.auction),
-        players: lightPlayers,
-        teams: STATE.teams.map(t => Object.assign({}, t))
-      };
-      const nextStack = STATE.undoStack.slice(-14).concat([snap]);
-      STATE.undoStack = nextStack;
-      return ROOT_REF.child("undoStack").set(nextStack);
-    }
-
-    async function undoLastAction() {
-      if (!STATE.undoStack.length) {
-        toast("Nothing to undo.", true);
-        return;
-      }
-      const stack = STATE.undoStack.slice();
-      const last = stack.pop();
-
-      const playersObj = {};
-      (last.players || []).forEach(p => {
-        const restored = Object.assign({}, p);
-        const currentPlayer = getPlayerById(p.id);
-        if (!restored.photoUrl && currentPlayer && currentPlayer.photoUrl) {
-          restored.photoUrl = currentPlayer.photoUrl;
-        }
-        playersObj[p.id] = restored;
-      });
-      const teamsObj = {};
-      (last.teams || []).forEach(t => { teamsObj[t.id] = t; });
-
-      STATE.undoStack = stack;
-      await ROOT_REF.update({
-        auction: last.auction,
-        players: playersObj,
-        teams: teamsObj,
-        undoStack: stack
-      });
-      toast("Undid: " + last.label);
-    }
-
-    async function setAuctionStatus(newStatus) {
-      const nextStatus = String(newStatus || "").toUpperCase();
-      const currentStatus = String((STATE.auction && STATE.auction.status) || "LIVE").toUpperCase();
-      let elapsedSec = Number(STATE.auction && STATE.auction.elapsedSec) || 0;
-      if (currentStatus === "LIVE" && STATE.auction && STATE.auction.startedAt) {
-        elapsedSec += Math.max(0, Math.floor((Date.now() - Number(STATE.auction.startedAt)) / 1000));
-      }
-      await pushUndoSnapshot("Status -> " + nextStatus);
-      await ROOT_REF.child("auction").update({
-        status: nextStatus,
-        elapsedSec,
-        startedAt: nextStatus === "LIVE" ? Date.now() : 0
-      });
-      toast("Auction status: " + nextStatus);
-    }
-
-    async function selectPlayerById(playerId) {
-      if (!playerId) return;
-      const p = getPlayerById(playerId);
-      if (!p) return;
-      selectedBiddingTeamId = "";
-      await pushUndoSnapshot("Podium -> " + p.name);
-      await ROOT_REF.child("auction").update({
-        currentPlayerId: p.id,
-        highestBid: 0,
-        highestTeamId: ""
-      });
-      document.getElementById("admBidAmount").value = Number(p.basePrice) || 0;
-      toast("On podium: " + p.name);
-    }
-
-    async function stepPlayer(dir) {
-      const queue = getQueuePlayers();
-      if (!queue.length) {
-        toast("No available/unsold players in queue.", true);
-        return;
-      }
-      const idx = queue.findIndex(p => String(p.id) === String(STATE.auction.currentPlayerId));
-      const nextIdx = idx === -1
-        ? (dir < 0 ? queue.length - 1 : 0)
-        : (idx + dir + queue.length) % queue.length;
-      await selectPlayerById(queue[nextIdx].id);
     }
 
     function selectBiddingTeam(teamId) {
@@ -1839,17 +1981,6 @@
       }
     }
 
-    function addIncrement(inc) {
-      if (!selectedBiddingTeamId || !getTeamById(selectedBiddingTeamId)) {
-        toast("Please select a bidding team first.", true);
-        updateBidControlsLock();
-        return;
-      }
-      const el = document.getElementById("admBidAmount");
-      const cur = Number(el.value) || Number(STATE.auction.highestBid) || 0;
-      el.value = cur + Number(inc);
-    }
-
     function applyQuickInc(index) {
       const qIncs = Array.isArray(STATE.settings.quickIncrements) && STATE.settings.quickIncrements.length === 3
         ? STATE.settings.quickIncrements
@@ -1882,160 +2013,6 @@
       await ROOT_REF.child("settings/quickIncrements").set([b1, b2, b3]);
       closeIncConfigModal();
       toast("Quick bid buttons updated!");
-    }
-
-    function submitBid() {
-      const p = getPlayerById(STATE.auction.currentPlayerId);
-      if (!p) {
-        toast("Select a player on podium first.", true);
-        return;
-      }
-      if (p.status === "SOLD") {
-        toast("Player is already SOLD.", true);
-        return;
-      }
-      const teamSelect = document.getElementById("admTeamSelect");
-      const teamId = selectedBiddingTeamId || (teamSelect ? teamSelect.value : "");
-      const team = getTeamById(teamId);
-      if (!team) {
-        toast("Please choose a bidding team.", true);
-        return;
-      }
-      const amountInput = document.getElementById("admBidAmount");
-      const amount = Number(amountInput ? amountInput.value : 0) || 0;
-      const base = Number(p.basePrice) || 0;
-      const currentHigh = Number(STATE.auction.highestBid) || 0;
-
-      if (amount < base) {
-        toast("Bid cannot be less than Base Price (" + fmtINR(base) + ").", true);
-        return;
-      }
-      if (currentHigh > 0 && amount <= currentHigh) {
-        toast("Bid must be higher than current highest (" + fmtINR(currentHigh) + ").", true);
-        return;
-      }
-      if (amount > Number(team.remainingBudget || 0)) {
-        toast("Insufficient budget for " + team.name + "!", true);
-        return;
-      }
-
-      const nowTs = Date.now();
-      const bidRecord = {
-        ts: nowTs,
-        playerId: p.id,
-        playerName: p.name,
-        teamId: team.id,
-        teamName: team.name,
-        amount: amount,
-        type: "BID"
-      };
-
-      // Save a lightweight undo snapshot before mutating the local state.
-      const undoWrite = pushUndoSnapshot("Bid " + fmtINR(amount) + " by " + (team.short || team.name));
-      if (undoWrite && typeof undoWrite.catch === "function") {
-        undoWrite.catch((err) => {
-          console.warn("Undo snapshot sync failed:", err);
-        });
-      }
-
-      // Optimistic UI: update local state immediately, without waiting for Firebase.
-      STATE.auction.highestBid = amount;
-      STATE.auction.highestTeamId = team.id;
-      STATE.bids.unshift(bidRecord);
-
-      renderAdminView();
-      const liveView = document.getElementById("viewLive");
-      if (liveView && !liveView.classList.contains("hidden")) {
-        renderLiveView();
-      }
-      toast("Bid recorded: " + fmtINR(amount) + " (" + (team.short || team.name) + ")");
-
-      // Send both auction state and bid history writes in parallel.
-      Promise.all([
-        ROOT_REF.child("auction").update({
-          highestBid: amount,
-          highestTeamId: team.id
-        }),
-        ROOT_REF.child("bids").push(bidRecord)
-      ]).catch((err) => {
-        toast("Sync warning: " + (err && err.message ? err.message : "check network"), true);
-      });
-    }
-
-    async function markSold() {
-      const p = getPlayerById(STATE.auction.currentPlayerId);
-      if (!p) {
-        toast("No active player on podium.", true);
-        return;
-      }
-      if (p.status === "SOLD") {
-        toast("Duplicate sale blocked: already SOLD.", true);
-        return;
-      }
-      const amount = Number(STATE.auction.highestBid) || 0;
-      const team = getTeamById(STATE.auction.highestTeamId);
-      if (!team || amount <= 0) {
-        toast("Submit a valid bid from a team before marking SOLD.", true);
-        return;
-      }
-      const rem = Number(team.remainingBudget) || 0;
-      if (amount > rem) {
-        toast("Team remaining balance is less than bid amount!", true);
-        return;
-      }
-
-      selectedBiddingTeamId = "";
-      await pushUndoSnapshot("SOLD " + p.name + " to " + team.short);
-      await ROOT_REF.child("players/" + p.id).update({
-        status: "SOLD",
-        soldPrice: amount,
-        winningTeamId: team.id
-      });
-      await ROOT_REF.child("teams/" + team.id + "/remainingBudget").set(rem - amount);
-      await ROOT_REF.child("bids").push({
-        ts: Date.now(),
-        playerId: p.id,
-        playerName: p.name,
-        teamId: team.id,
-        teamName: team.name,
-        amount: amount,
-        type: "SOLD"
-      });
-      await ROOT_REF.child("auction").update({
-        currentPlayerId: "",
-        highestBid: 0,
-        highestTeamId: ""
-      });
-      toast("SOLD! " + p.name + " → " + team.name + " (" + fmtINR(amount) + ")");
-    }
-
-    async function markUnsold() {
-      const p = getPlayerById(STATE.auction.currentPlayerId);
-      if (!p) {
-        toast("No active player on podium.", true);
-        return;
-      }
-      selectedBiddingTeamId = "";
-      await pushUndoSnapshot("UNSOLD " + p.name);
-      await ROOT_REF.child("players/" + p.id).update({
-        status: "UNSOLD",
-        soldPrice: 0,
-        winningTeamId: ""
-      });
-      await ROOT_REF.child("bids").push({
-        ts: Date.now(),
-        playerId: p.id,
-        playerName: p.name,
-        teamName: "-",
-        amount: 0,
-        type: "UNSOLD"
-      });
-      await ROOT_REF.child("auction").update({
-        currentPlayerId: "",
-        highestBid: 0,
-        highestTeamId: ""
-      });
-      toast(p.name + " marked UNSOLD.");
     }
 
     /* PLAYERS CRUD & PHOTO COMPRESSION */
@@ -2135,7 +2112,7 @@
       const id = existingId || ("P" + nextNum);
       const prev = existingId ? getPlayerById(existingId) : null;
 
-      await pushUndoSnapshot("Save Player " + name);
+      pushUndoSnapshot("Save Player " + name);
       await ROOT_REF.child("players/" + id).set({
         id: id,
         name: name,
@@ -2154,7 +2131,7 @@
 
     async function deletePlayer(id) {
       if (!confirm("Delete player " + id + "?")) return;
-      await pushUndoSnapshot("Delete Player " + id);
+      pushUndoSnapshot("Delete Player " + id);
       await ROOT_REF.child("players/" + id).remove();
       toast("Player deleted.");
     }
@@ -2218,12 +2195,12 @@
       }
       const existingId = document.getElementById("tmId").value;
       const nextNum = STATE.teams.reduce((m, t) => {
-        const n = parseInt(String(t.id).replace(/\\D/g, ""), 10);
+        const n = parseInt(String(t.id).replace(/\D/g, ""), 10);
         return (!isNaN(n) && n > m) ? n : m;
       }, 0) + 1;
       const id = existingId || ("T" + nextNum);
 
-      await pushUndoSnapshot("Save Team " + name);
+      pushUndoSnapshot("Save Team " + name);
       await ROOT_REF.child("teams/" + id).set({
         id: id,
         name: name,
@@ -2238,7 +2215,7 @@
 
     async function deleteTeam(id) {
       if (!confirm("Delete team " + id + "?")) return;
-      await pushUndoSnapshot("Delete Team " + id);
+      pushUndoSnapshot("Delete Team " + id);
       await ROOT_REF.child("teams/" + id).remove();
       toast("Team deleted.");
     }
