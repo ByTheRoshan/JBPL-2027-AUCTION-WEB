@@ -666,6 +666,39 @@
       .squads-dash-grid { grid-template-columns: 1fr; }
     }
 
+
+    /* Collapsible Top Menu Dropdown */
+    .menu-wrapper { position: relative; }
+    .menu-trigger {
+      display: inline-flex; align-items: center; gap: 7px;
+      padding: 6px 13px; border-radius: 999px;
+      background: var(--gold); color: #091120; border: 1px solid var(--gold);
+      font-weight: 800; font-size: 0.8rem; cursor: pointer;
+    }
+    .menu-popover {
+      position: absolute; right: 0; top: calc(100% + 8px); z-index: 120;
+      min-width: 215px; padding: 8px; border-radius: 12px;
+      background: #0d192e; border: 1px solid var(--border);
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.55);
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .menu-popover .btn {
+      width: 100%; justify-content: flex-start;
+      border-radius: 8px; padding: 8px 12px; font-size: 0.84rem;
+    }
+    #viewLive .purse-row { padding: 8px 12px 8px 18px; }
+    #viewLive .purse-left { gap: 13px; padding-left: 4px; }
+    .squad-card-head .avatar-ring {
+      width: 54px !important; height: 54px !important; font-size: 1.05rem !important;
+    }
+    .squad-player-photo {
+      width: 58px; height: 58px; border-radius: 50%;
+      border: 2px solid var(--gold); background: #091324;
+      display: inline-flex; align-items: center; justify-content: center;
+      overflow: hidden; flex-shrink: 0; font-size: 1.45rem;
+    }
+    .squad-player-photo img { width: 100%; height: 100%; object-fit: cover; object-position: top center; }
+
   </style>
 </head>
 <body>
@@ -675,11 +708,14 @@
       <span><span class="gold" id="hdrTitle">JBPL 2027</span> AUCTION</span>
       <span id="hdrStatusBadge" class="live-pill">● LIVE</span>
     </div>
-    <div class="nav-group">
-      <button class="btn active-tab" id="btnViewLive" type="button" onclick="switchMode('live')">📺 Live View</button>
-      <button class="btn" id="btnViewSquads" type="button" onclick="switchMode('squads')">🛡️ Team Squads</button>
-      <button class="btn btn-gold" id="btnViewAdmin" type="button" onclick="openAdminGate()">🔐 Admin Panel</button>
-      <button class="btn" type="button" onclick="copyShareLink()">📲 Copy WhatsApp Link</button>
+    <div class="menu-wrapper" id="topMenuWrapper">
+      <button class="menu-trigger" id="btnMenuToggle" type="button" onclick="toggleTopMenu(event)">☰ Menu</button>
+      <div class="menu-popover hidden" id="topMenuPopover">
+        <button class="btn active-tab" id="btnViewLive" type="button" onclick="selectMenuAction('live')">📺 Live View</button>
+        <button class="btn" id="btnViewSquads" type="button" onclick="selectMenuAction('squads')">🛡️ Team Squads</button>
+        <button class="btn btn-gold" id="btnViewAdmin" type="button" onclick="selectMenuAction('admin')">🔐 Admin Panel</button>
+        <button class="btn" type="button" onclick="selectMenuAction('share')">📲 Copy WhatsApp Link</button>
+      </div>
     </div>
   </header>
 
@@ -1199,6 +1235,7 @@
       badge.className = "live-pill" + (st === "PAUSED" ? " paused" : (st === "COMPLETED" ? " done" : ""));
       badge.innerText = "● " + st;
 
+      const totalCount = STATE.players.length;
       const soldCount = STATE.players.filter(p => p.status === "SOLD").length;
       const unsoldCount = STATE.players.filter(p => p.status === "UNSOLD").length;
       const availCount = STATE.players.filter(p => (p.status || "AVAILABLE") === "AVAILABLE").length;
@@ -1212,15 +1249,16 @@
 
       const tvSoldSub = document.getElementById("tvSoldSub");
       const tvUnsoldSub = document.getElementById("tvUnsoldSub");
-      if (tvSoldSub) tvSoldSub.innerText = `${soldCount} / ${STATE.players.length} Completed`;
+      if (tvSoldSub) tvSoldSub.innerText = `${soldCount} / ${totalCount} Completed`;
       if (tvUnsoldSub) tvUnsoldSub.innerText = `${unsoldCount} Passed`;
-      updateBroadcastClock();
 
-      renderLiveView();
-      renderSquadsDashboard();
-      if (isAdminUnlocked) {
-        renderAdminView();
-      }
+      const liveVisible = !document.getElementById("viewLive").classList.contains("hidden");
+      const squadsVisible = !document.getElementById("viewSquads").classList.contains("hidden");
+      const adminVisible = !document.getElementById("viewAdmin").classList.contains("hidden");
+      if (liveVisible) renderLiveView();
+      else if (squadsVisible) renderSquadsDashboard();
+      else if (adminVisible && isAdminUnlocked) renderAdminView();
+      else updateBroadcastClock();
     }
 
     function avatarHtml(photoUrl, name, sizePx) {
@@ -1289,14 +1327,14 @@
             );
             const spent = bought.reduce((sum, p) => sum + (Number(p.soldPrice) || 0), 0);
             const logoHtml = typeof teamLogoHtml === "function"
-              ? teamLogoHtml(t.logoUrl, t.short || t.name, 44)
+              ? teamLogoHtml(t.logoUrl, t.short || t.name, 54)
               : `<div class="avatar-ring" style="width:44px;height:44px;">${esc((t.short || t.name || "TM").slice(0, 3).toUpperCase())}</div>`;
 
             const playersHtml = bought.length
               ? bought.map(p => {
                   const pImg = p.photoUrl
-                    ? `<div class="avatar-ring" style="width:42px;height:42px;"><img src="${esc(p.photoUrl)}" alt="${esc(p.name)}"></div>`
-                    : `<div class="avatar-ring" style="width:42px;height:42px;font-size:1rem;">🏏</div>`;
+                    ? `<div class="squad-player-photo"><img src="${esc(p.photoUrl)}" alt="${esc(p.name)}"></div>`
+                    : `<div class="squad-player-photo">🏏</div>`;
                   return `
                     <div class="squad-player-row">
                       <div style="display:flex;align-items:center;gap:10px;min-width:0;">
@@ -1410,7 +1448,7 @@
             const rem = Math.max(0, Number(t.remainingBudget) || 0);
             const pct = Math.min(100, Math.round((rem / total) * 100));
             const logoPart = typeof teamLogoHtml === "function"
-              ? teamLogoHtml(t.logoUrl, t.short || t.name, 32)
+              ? teamLogoHtml(t.logoUrl, t.short || t.name, 42)
               : `<div class="avatar-ring">${esc((t.short || t.name || "TM").slice(0, 3).toUpperCase())}</div>`;
             return `
               <div class="purse-row">
@@ -1475,7 +1513,7 @@
       }
     }
 
-    function renderAdminView() {
+    function renderAdminBidView() {
       const qIncs = Array.isArray(STATE.settings.quickIncrements) && STATE.settings.quickIncrements.length === 3
         ? STATE.settings.quickIncrements
         : [100000, 500000, 1000000];
@@ -1549,10 +1587,22 @@
         amtInput.value = baseOrHigh;
       }
 
-      renderPlayersTable();
-      renderTeamsTable();
-      renderReports();
-      fillSettingsForm();
+    }
+
+    let activeAdminTab = "bid";
+
+    function renderAdminView() {
+      if (activeAdminTab === "bid") {
+        renderAdminBidView();
+      } else if (activeAdminTab === "players") {
+        renderPlayersTable();
+      } else if (activeAdminTab === "teams") {
+        renderTeamsTable();
+      } else if (activeAdminTab === "reports") {
+        renderReports();
+      } else if (activeAdminTab === "settings") {
+        fillSettingsForm();
+      }
     }
 
     function pushUndoSnapshot(label) {
@@ -2099,6 +2149,31 @@
       toast("Settings saved.");
     }
 
+    /* TOP MENU */
+    function toggleTopMenu(ev) {
+      if (ev) ev.stopPropagation();
+      const pop = document.getElementById("topMenuPopover");
+      if (pop) pop.classList.toggle("hidden");
+    }
+
+    function closeTopMenu() {
+      const pop = document.getElementById("topMenuPopover");
+      if (pop) pop.classList.add("hidden");
+    }
+
+    function selectMenuAction(action) {
+      closeTopMenu();
+      if (action === "live") return switchMode("live");
+      if (action === "squads") return switchMode("squads");
+      if (action === "admin") return openAdminGate();
+      if (action === "share") return copyShareLink();
+    }
+
+    document.addEventListener("click", (e) => {
+      const wrap = document.getElementById("topMenuWrapper");
+      if (wrap && !wrap.contains(e.target)) closeTopMenu();
+    });
+
     /* NAVIGATION & PIN */
     function switchMode(mode) {
       const isHome = mode === "home";
@@ -2113,6 +2188,7 @@
       document.getElementById("btnViewAdmin").classList.toggle("active-tab", isAdm);
       if (isSq) renderSquadsDashboard();
       if (isAdm) renderAdminView();
+      if (!isHome && !isAdm && !isSq) renderLiveView();
     }
 
     function openAdminGate() {
@@ -2152,11 +2228,15 @@
 
     function switchAdminTab(tab) {
       const tabs = ["bid", "players", "teams", "reports", "settings"];
+      activeAdminTab = tabs.includes(tab) ? tab : "bid";
       tabs.forEach(t => {
         const cap = t.charAt(0).toUpperCase() + t.slice(1);
-        document.getElementById("admSection" + cap).classList.toggle("hidden", t !== tab);
-        document.getElementById("admTab" + cap).classList.toggle("active-tab", t === tab);
+        document.getElementById("admSection" + cap).classList.toggle("hidden", t !== activeAdminTab);
+        document.getElementById("admTab" + cap).classList.toggle("active-tab", t === activeAdminTab);
       });
+      if (isAdminUnlocked && !document.getElementById("viewAdmin").classList.contains("hidden")) {
+        renderAdminView();
+      }
     }
 
     function copyShareLink() {
