@@ -266,115 +266,164 @@
       padding: 18px; margin-bottom: 16px;
     }
 
-    /* Full-Screen 16:9 TV & Laptop Fit (No Side Waste, No Scroll on 100% Zoom) */
+    /* 40-Inch TV Full-Screen Balanced Layout (No Scroll, Big Photo, Stadium BG, All Teams Visible) */
     #viewLive.container {
       max-width: 100%;
       width: 100%;
-      height: calc(100vh - 58px);
-      padding: 12px 18px;
+      height: calc(100vh - 54px);
+      padding: 8px 16px;
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 8px;
       overflow: hidden;
     }
 
+    /* Compact Top KPI Row */
     #viewLive .kpi-grid {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
-      gap: 12px;
+      gap: 10px;
       margin-bottom: 0;
       flex-shrink: 0;
     }
     #viewLive .kpi-card {
-      padding: 11px 16px;
-      border-radius: 12px;
+      padding: 7px 14px;
+      border-radius: 10px;
     }
-    #viewLive .kpi-num { font-size: 1.55rem; margin-top: 2px; }
-    #viewLive .kpi-sub { font-size: 0.75rem; margin-top: 3px; }
+    #viewLive .kpi-title { font-size: 0.66rem; letter-spacing: 0.7px; }
+    #viewLive .kpi-num { font-size: 1.25rem; margin-top: 1px; line-height: 1.05; }
+    #viewLive .kpi-sub { font-size: 0.68rem; margin-top: 2px; }
+    #viewLive .kpi-icon-box { width: 30px; height: 30px; font-size: 0.88rem; border-radius: 8px; }
 
+    /* Main Split */
     #viewLive .tv-grid {
       flex: 1;
       min-height: 0;
       display: grid;
-      grid-template-columns: 1.48fr 1fr;
-      gap: 14px;
+      grid-template-columns: 1.52fr 1fr;
+      gap: 12px;
       align-items: stretch;
     }
-
     #viewLive .tv-grid > section.card {
       margin-bottom: 0;
+      padding: 10px 14px;
       display: flex;
       flex-direction: column;
       min-height: 0;
-      padding: 14px 16px;
     }
+    #viewLive .card-title { margin-bottom: 7px; font-size: 0.76rem; flex-shrink: 0; }
 
+    /* Stadium Image Backdrop + Big TV Portrait */
     #viewLive #tvPodiumBody {
       flex: 1;
       display: flex;
       flex-direction: column;
       min-height: 0;
     }
-
     #viewLive .stadium-stage {
+      position: relative;
       flex: 1;
+      min-height: 0;
+      border-radius: 14px;
+      overflow: hidden;
+      padding: 16px 20px;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      padding: 18px 20px;
+      border: 1.5px solid rgba(250, 204, 21, 0.35);
+      background:
+        linear-gradient(180deg, rgba(5, 12, 26, 0.72) 0%, rgba(7, 17, 36, 0.78) 55%, rgba(5, 13, 24, 0.92) 100%),
+        url("https://images.unsplash.com/photo-1540747913346-19e32dc3e97e?auto=format&fit=crop&w=1600&q=80") center / cover no-repeat;
+    }
+    #viewLive .stadium-stage::after { display: none; }
+
+    #viewLive .podium-top {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      gap: 22px;
+      align-items: center;
+      flex: 1;
       min-height: 0;
     }
-
     #viewLive .portrait-ring {
-      width: clamp(115px, 14vh, 155px);
-      height: clamp(115px, 14vh, 155px);
+      width: clamp(160px, 23vh, 225px);
+      height: clamp(160px, 23vh, 225px);
+      border-width: 4px;
+      box-shadow: 0 0 34px rgba(250, 204, 21, 0.38), 0 10px 26px rgba(0, 0, 0, 0.65);
     }
-    #viewLive .player-name { font-size: clamp(1.45rem, 2.3vw, 2.1rem); }
-    #viewLive .bid-boxes { margin-top: 12px; }
-    #viewLive .bid-box { padding: 12px 14px; }
-    #viewLive .bid-box .amt { font-size: clamp(1.35rem, 2vw, 1.8rem); }
+    #viewLive .id-chip { margin-top: 6px; font-size: 0.72rem; }
+    #viewLive .player-name { font-size: clamp(1.65rem, 2.5vw, 2.35rem); text-shadow: 0 2px 12px rgba(0,0,0,0.75); }
+    #viewLive .player-style { font-size: 0.94rem; color: #e2e8f0; text-shadow: 0 1px 8px rgba(0,0,0,0.8); }
+    #viewLive .stat-pill { font-size: 0.8rem; padding: 5px 11px; background: rgba(7, 16, 33, 0.88); }
 
-    /* Right Column: Team Budgets + Recent Bid Activity Fit Without Scroll */
+    #viewLive .bid-boxes { position: relative; z-index: 2; gap: 12px; margin-top: 10px; flex-shrink: 0; }
+    #viewLive .bid-box { padding: 10px 14px; background: rgba(7, 15, 31, 0.88); }
+    #viewLive .bid-box.highlight { background: linear-gradient(135deg, rgba(250, 204, 21, 0.2), rgba(10, 20, 38, 0.92)); }
+    #viewLive .bid-box .amt { font-size: clamp(1.4rem, 2.1vw, 1.85rem); margin-top: 2px; }
+
+    /* Right Column: All Teams Clearly Visible + Recent Bids */
     #viewLive .tv-grid > aside {
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 10px;
       min-height: 0;
     }
     #viewLive .tv-grid > aside > section.card:first-child {
-      flex: 1.35;
+      flex: 1.55;
       margin-bottom: 0;
-      padding: 13px 15px;
+      padding: 10px 14px;
       display: flex;
       flex-direction: column;
       min-height: 0;
-      overflow-y: auto;
+      overflow: hidden;
     }
     #viewLive .tv-grid > aside > section.card:last-child {
-      flex: 0.95;
+      flex: 0.78;
       margin-bottom: 0;
-      padding: 13px 15px;
+      padding: 10px 14px;
       display: flex;
       flex-direction: column;
       min-height: 0;
+      overflow: hidden;
+    }
+    #viewLive #tvTeamsList {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 5px;
+    }
+    #viewLive .purse-row {
+      padding: 5px 10px;
+      margin-bottom: 0;
+      border-radius: 9px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      min-height: 0;
+    }
+    #viewLive .purse-name { font-size: 0.88rem; }
+    #viewLive .purse-amt { font-size: 0.92rem; }
+    #viewLive .purse-bar-wrap { margin-top: 3px; }
+    #viewLive .purse-track { height: 4px; }
+
+    #viewLive #tvBidsList {
+      flex: 1;
+      min-height: 0;
       overflow-y: auto;
     }
-    #viewLive .card-title { margin-bottom: 10px; font-size: 0.8rem; }
+    #viewLive .activity-item { padding: 5px 10px; margin-bottom: 5px; font-size: 0.8rem; }
+    #viewLive .empty-activity { padding: 12px 10px; }
 
-    #viewLive .purse-row {
-      padding: 7px 11px;
-      margin-bottom: 7px;
-      border-radius: 10px;
-    }
-    #viewLive .purse-row:last-child { margin-bottom: 0; }
-    #viewLive .purse-bar-wrap { margin-top: 5px; }
-    #viewLive .activity-item { padding: 7px 10px; margin-bottom: 6px; font-size: 0.82rem; }
-
-    /* Mobile / Narrow Screen Fallback */
     @media (max-width: 960px) {
       #viewLive.container { height: auto; overflow: visible; }
       #viewLive .kpi-grid { grid-template-columns: repeat(2, 1fr); }
       #viewLive .tv-grid { grid-template-columns: 1fr; }
+      #viewLive #tvTeamsList { display: block; }
+      #viewLive .purse-row { margin-bottom: 8px; }
     }
 
   </style>
@@ -1049,7 +1098,7 @@
             const rem = Math.max(0, Number(t.remainingBudget) || 0);
             const pct = Math.min(100, Math.round((rem / total) * 100));
             const logoPart = typeof teamLogoHtml === "function"
-              ? teamLogoHtml(t.logoUrl, t.short || t.name, 42)
+              ? teamLogoHtml(t.logoUrl, t.short || t.name, 32)
               : `<div class="avatar-ring">${esc((t.short || t.name || "TM").slice(0, 3).toUpperCase())}</div>`;
             return `
               <div class="purse-row">
