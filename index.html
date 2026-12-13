@@ -1,0 +1,1253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>JBPL 2027 Live Auction</title>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+  <style>
+    :root {
+      --bg: #070d19;
+      --card: #101a2e;
+      --card-2: #16233d;
+      --border: #253659;
+      --gold: #ffd700;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --green: #16a34a;
+      --red: #dc2626;
+      --blue: #2563eb;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+    body { background: var(--bg); color: var(--text); min-height: 100vh; }
+
+    /* Top Bar */
+    .topbar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 14px 22px; background: #0b1324; border-bottom: 2px solid var(--gold);
+      position: sticky; top: 0; z-index: 50;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.15rem; }
+    .brand span.gold { color: var(--gold); }
+    .live-pill {
+      display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px;
+      border-radius: 999px; font-size: 0.78rem; font-weight: 700;
+      background: rgba(22, 163, 74, 0.18); color: #4ade80; border: 1px solid rgba(74, 222, 128, 0.35);
+    }
+    .live-pill.paused { background: rgba(234, 179, 8, 0.18); color: #facc15; border-color: rgba(250, 204, 21, 0.35); }
+    .live-pill.done { background: rgba(59, 130, 246, 0.18); color: #60a5fa; border-color: rgba(96, 165, 250, 0.35); }
+
+    .nav-group { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .btn {
+      border: 1px solid var(--border); background: var(--card-2); color: var(--text);
+      padding: 8px 14px; border-radius: 8px; font-weight: 600; font-size: 0.88rem;
+      cursor: pointer; transition: 0.15s ease;
+    }
+    .btn:hover { filter: brightness(1.12); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-gold { background: var(--gold); color: #091120; border-color: var(--gold); font-weight: 800; }
+    .btn-green { background: var(--green); color: #fff; border-color: var(--green); }
+    .btn-red { background: var(--red); color: #fff; border-color: var(--red); }
+    .btn-blue { background: var(--blue); color: #fff; border-color: var(--blue); }
+    .btn.active-tab { background: var(--gold); color: #091120; border-color: var(--gold); }
+
+    .container { max-width: 1320px; margin: 0 auto; padding: 20px; }
+
+    /* Stats Row */
+    .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin-bottom: 20px; }
+    .stat-card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+    .stat-label { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+    .stat-val { font-size: 1.5rem; font-weight: 800; margin-top: 4px; color: var(--gold); }
+
+    /* Layout Grids */
+    .tv-grid { display: grid; grid-template-columns: 1.55fr 1fr; gap: 18px; }
+    .admin-grid { display: grid; grid-template-columns: 1fr 1.15fr; gap: 18px; }
+    @media (max-width: 960px) {
+      .tv-grid, .admin-grid { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+      padding: 18px; margin-bottom: 16px;
+    }
+    .card-title { font-size: 1.05rem; font-weight: 700; margin-bottom: 14px; color: var(--gold); }
+
+    /* Podium / Player Showcase */
+    .podium-top { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
+    .avatar-ring {
+      width: 112px; height: 112px; border-radius: 50%; border: 3px solid var(--gold);
+      background: #0b1324; display: flex; align-items: center; justify-content: center;
+      overflow: hidden; flex-shrink: 0; font-size: 2.4rem;
+    }
+    .avatar-ring img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .role-badge {
+      display: inline-block; background: rgba(255, 215, 0, 0.15); color: var(--gold);
+      border: 1px solid rgba(255, 215, 0, 0.4); padding: 3px 10px; border-radius: 999px;
+      font-size: 0.75rem; font-weight: 700; text-transform: uppercase; margin-bottom: 6px;
+    }
+    .player-name { font-size: 1.75rem; font-weight: 800; }
+    .player-meta { color: var(--muted); font-size: 0.92rem; margin-top: 4px; }
+
+    .bid-boxes { display: grid; grid-template-columns: 1fr 1.2fr; gap: 14px; margin-top: 18px; }
+    @media (max-width: 600px) { .bid-boxes { grid-template-columns: 1fr; } }
+    .bid-box {
+      background: var(--card-2); border: 1px solid var(--border); border-radius: 12px; padding: 14px;
+    }
+    .bid-box.highlight { border-color: var(--gold); background: rgba(255, 215, 0, 0.06); }
+    .bid-box .lbl { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; }
+    .bid-box .amt { font-size: 1.55rem; font-weight: 800; color: var(--gold); margin-top: 4px; }
+    .bid-box .sub { font-size: 0.9rem; color: #e2e8f0; margin-top: 4px; font-weight: 600; }
+
+    /* Lists & Tables */
+    .list-item {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 10px 12px; border-radius: 8px; background: var(--card-2);
+      border: 1px solid rgba(255,255,255,0.04); margin-bottom: 8px; font-size: 0.9rem;
+    }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-size: 0.78rem; text-transform: uppercase; background: #0c1527; }
+    .thumb { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; border: 1.5px solid var(--gold); }
+    .thumb-ph {
+      width: 40px; height: 40px; border-radius: 50%; background: var(--card-2);
+      border: 1px solid var(--border); display: inline-flex; align-items: center; justify-content: center;
+    }
+    .badge { padding: 3px 8px; border-radius: 6px; font-size: 0.75rem; font-weight: 700; }
+    .badge.AVAILABLE { background: rgba(59,130,246,0.2); color: #93c5fd; }
+    .badge.SOLD { background: rgba(22,163,74,0.22); color: #86efac; }
+    .badge.UNSOLD { background: rgba(220,38,38,0.22); color: #fca5a5; }
+
+    /* Forms */
+    .field { margin-bottom: 12px; }
+    .field label { display: block; font-size: 0.82rem; color: var(--muted); margin-bottom: 5px; }
+    .input, select {
+      width: 100%; padding: 9px 11px; border-radius: 8px; border: 1px solid var(--border);
+      background: #091120; color: var(--text); font-size: 0.92rem;
+    }
+    .inc-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
+    @media (max-width: 600px) { .inc-row { grid-template-columns: repeat(2, 1fr); } }
+    .action-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+
+    /* Toast */
+    #toast {
+      position: fixed; bottom: 20px; right: 20px; z-index: 200;
+      padding: 12px 16px; border-radius: 10px; background: #1e293b; color: #fff;
+      border: 1px solid var(--gold); box-shadow: 0 10px 25px rgba(0,0,0,0.45);
+      display: none; max-width: 360px; font-size: 0.9rem; font-weight: 600;
+    }
+    .hidden { display: none !important; }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.72); z-index: 150;
+      display: flex; align-items: center; justify-content: center; padding: 16px;
+    }
+    .modal-box {
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+      width: 100%; max-width: 520px; max-height: 90vh; overflow-y: auto; padding: 20px;
+    }
+  </style>
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="brand">
+      <span><span class="gold" id="hdrTitle">JBPL 2027</span> AUCTION</span>
+      <span id="hdrStatusBadge" class="live-pill">● LIVE</span>
+    </div>
+    <div class="nav-group">
+      <button class="btn active-tab" id="btnViewLive" type="button" onclick="switchMode('live')">📺 Live View</button>
+      <button class="btn btn-gold" id="btnViewAdmin" type="button" onclick="openAdminGate()">🔐 Admin Panel</button>
+      <button class="btn" type="button" onclick="copyShareLink()">📲 Copy WhatsApp Link</button>
+    </div>
+  </header>
+
+  <!-- PUBLIC LIVE BROADCAST VIEW -->
+  <main id="viewLive" class="container">
+    <div class="stats-grid">
+      <div class="stat-card"><div class="stat-label">Sold Players</div><div class="stat-val" id="tvStatSold">0</div></div>
+      <div class="stat-card"><div class="stat-label">Unsold Players</div><div class="stat-val" id="tvStatUnsold">0</div></div>
+      <div class="stat-card"><div class="stat-label">Available Pool</div><div class="stat-val" id="tvStatAvail">0</div></div>
+      <div class="stat-card"><div class="stat-label">Auction Status</div><div class="stat-val" id="tvStatStatus">LIVE</div></div>
+    </div>
+
+    <div class="tv-grid">
+      <section class="card">
+        <div class="card-title">Current Podium Player</div>
+        <div id="tvPodiumBody"></div>
+      </section>
+
+      <aside>
+        <section class="card">
+          <div class="card-title">Team Budgets & Remaining Purse</div>
+          <div id="tvTeamsList"></div>
+        </section>
+        <section class="card">
+          <div class="card-title">Recent Bid Activity</div>
+          <div id="tvBidsList"></div>
+        </section>
+      </aside>
+    </div>
+  </main>
+
+  <!-- ADMIN PANEL VIEW -->
+  <main id="viewAdmin" class="container hidden">
+    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:16px;">
+      <div class="nav-group">
+        <button class="btn active-tab" id="admTabBid" type="button" onclick="switchAdminTab('bid')">⚡ Live Bidding</button>
+        <button class="btn" id="admTabPlayers" type="button" onclick="switchAdminTab('players')">🏏 Players</button>
+        <button class="btn" id="admTabTeams" type="button" onclick="switchAdminTab('teams')">🛡️ Teams</button>
+        <button class="btn" id="admTabReports" type="button" onclick="switchAdminTab('reports')">📊 Reports</button>
+        <button class="btn" id="admTabSettings" type="button" onclick="switchAdminTab('settings')">⚙️ Settings</button>
+      </div>
+      <div class="nav-group">
+        <button class="btn btn-red" type="button" onclick="undoLastAction()">↩ Undo Last Action</button>
+        <button class="btn" type="button" onclick="logoutAdmin()">Logout</button>
+      </div>
+    </div>
+
+    <div class="stats-grid">
+      <div class="stat-card"><div class="stat-label">Auction Status</div><div class="stat-val" id="admStatStatus">LIVE</div></div>
+      <div class="stat-card"><div class="stat-label">Sold Players</div><div class="stat-val" id="admStatSold">0</div></div>
+      <div class="stat-card"><div class="stat-label">Unsold Players</div><div class="stat-val" id="admStatUnsold">0</div></div>
+      <div class="stat-card"><div class="stat-label">Available Pool</div><div class="stat-val" id="admStatAvail">0</div></div>
+    </div>
+
+    <!-- ADMIN TAB 1: LIVE BIDDING -->
+    <section id="admSectionBid">
+      <div class="admin-grid">
+        <div>
+          <div class="card">
+            <div class="card-title">Auction Flow & Player Queue</div>
+            <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;">
+              <button class="btn btn-green" style="flex:1;" type="button" onclick="setAuctionStatus('LIVE')">▶ Start / Resume</button>
+              <button class="btn" style="flex:1;" type="button" onclick="setAuctionStatus('PAUSED')">⏸ Pause</button>
+              <button class="btn btn-blue" style="flex:1;" type="button" onclick="setAuctionStatus('COMPLETED')">✓ Complete</button>
+            </div>
+            <div style="display:flex;gap:10px;margin-bottom:12px;">
+              <button class="btn" style="flex:1;" type="button" onclick="stepPlayer(-1)">⬅ Previous Player</button>
+              <button class="btn btn-gold" style="flex:1;" type="button" onclick="stepPlayer(1)">Next Player ➡</button>
+            </div>
+            <div class="field">
+              <label>Player Queue (Current Podium Highlighted)</label>
+              <select id="admQueueSelect" onchange="selectPlayerById(this.value)"></select>
+            </div>
+            <div style="font-size:0.84rem;color:var(--muted);" id="admQueueSummary"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-title">Current Podium Summary</div>
+            <div id="admCurrentPodiumBox"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Live Bid Entry</div>
+          <div class="field">
+            <label>Bidding Team</label>
+            <select id="admTeamSelect"></select>
+          </div>
+          <div class="field">
+            <label>Bid Amount (₹)</label>
+            <input class="input" type="number" id="admBidAmount" step="1000" />
+          </div>
+          <div class="inc-row">
+            <button class="btn btn-blue" type="button" onclick="addIncrement(100000)">+₹1 Lakh</button>
+            <button class="btn btn-blue" type="button" onclick="addIncrement(500000)">+₹5 Lakhs</button>
+            <button class="btn btn-blue" type="button" onclick="addIncrement(1000000)">+₹10 Lakhs</button>
+            <button class="btn" id="admCfgIncBtn" type="button" onclick="addConfiguredIncrement()">+Config</button>
+          </div>
+          <button class="btn btn-gold" style="width:100%;padding:12px;font-size:1rem;" type="button" onclick="submitBid()">Submit Bid</button>
+          <div class="action-row">
+            <button class="btn btn-green" style="padding:11px;" type="button" onclick="markSold()">✓ Mark SOLD</button>
+            <button class="btn btn-red" style="padding:11px;" type="button" onclick="markUnsold()">✕ Mark UNSOLD</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ADMIN TAB 2: PLAYERS -->
+    <section id="admSectionPlayers" class="hidden">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+          <div class="card-title" style="margin:0;">Players Roster</div>
+          <button class="btn btn-gold" type="button" onclick="openPlayerModal()">+ Add Player</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Photo</th>
+                <th>Name</th>
+                <th>Role</th>
+                <th>Base Price</th>
+                <th>Status</th>
+                <th>Sold Price</th>
+                <th>Winning Team</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="admPlayersTbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ADMIN TAB 3: TEAMS -->
+    <section id="admSectionTeams" class="hidden">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+          <div class="card-title" style="margin:0;">Teams & Budgets</div>
+          <button class="btn btn-gold" type="button" onclick="openTeamModal()">+ Add Team</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Team Name</th>
+                <th>Short</th>
+                <th>Total Budget</th>
+                <th>Remaining Budget</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="admTeamsTbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ADMIN TAB 4: REPORTS -->
+    <section id="admSectionReports" class="hidden">
+      <div class="card">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px;">
+          <div class="card-title" style="margin:0;">Auction Summary & Squads</div>
+          <div class="nav-group">
+            <button class="btn btn-gold" type="button" onclick="exportPlayersCsv()">⬇ Download CSV</button>
+            <button class="btn" type="button" onclick="window.print()">🖨 Print / Save PDF</button>
+          </div>
+        </div>
+        <div id="admReportsContent"></div>
+      </div>
+    </section>
+
+    <!-- ADMIN TAB 5: SETTINGS -->
+    <section id="admSectionSettings" class="hidden">
+      <div class="card" style="max-width:560px;">
+        <div class="card-title">Auction Settings</div>
+        <div class="field">
+          <label>Tournament Title</label>
+          <input class="input" id="setTitle" type="text" />
+        </div>
+        <div class="field">
+          <label>Default Base Price (₹)</label>
+          <input class="input" id="setBasePrice" type="number" />
+        </div>
+        <div class="field">
+          <label>Default Bid Increment (₹)</label>
+          <input class="input" id="setIncrement" type="number" />
+        </div>
+        <div class="field">
+          <label>Admin PIN</label>
+          <input class="input" id="setPin" type="text" />
+        </div>
+        <button class="btn btn-gold" type="button" onclick="saveSettings()">Save Settings</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- PIN MODAL -->
+  <div id="pinModal" class="modal-backdrop hidden">
+    <div class="modal-box" style="max-width:380px;">
+      <div class="card-title">Admin PIN Login</div>
+      <div class="field">
+        <label>Enter Admin PIN</label>
+        <input class="input" type="password" id="pinInput" placeholder="Default: 2027" onkeydown="if(event.key==='Enter')verifyPin()" />
+      </div>
+      <div style="display:flex;gap:10px;justify-content:flex-end;">
+        <button class="btn" type="button" onclick="closePinModal()">Cancel</button>
+        <button class="btn btn-gold" type="button" onclick="verifyPin()">Unlock Admin</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PLAYER MODAL -->
+  <div id="playerModal" class="modal-backdrop hidden">
+    <div class="modal-box">
+      <div class="card-title" id="pmTitle">Add / Edit Player</div>
+      <input type="hidden" id="pmId" />
+      <div class="field"><label>Player Name *</label><input class="input" id="pmName" type="text" /></div>
+      <div class="field">
+        <label>Role</label>
+        <select id="pmRole">
+          <option value="Batsman">Batsman</option>
+          <option value="Bowler">Bowler</option>
+          <option value="All-Rounder">All-Rounder</option>
+          <option value="Wicket-Keeper">Wicket-Keeper</option>
+        </select>
+      </div>
+      <div class="field"><label>Batting / Bowling Style</label><input class="input" id="pmStyle" type="text" placeholder="e.g. Right-hand bat • Right-arm fast" /></div>
+      <div class="field"><label>Base Price (₹)</label><input class="input" id="pmBasePrice" type="number" /></div>
+      <div class="field"><label>Stats / Notes</label><input class="input" id="pmStats" type="text" placeholder="e.g. 45 Matches, 1120 Runs" /></div>
+      <div class="field">
+        <label>Player Photo (From PC)</label>
+        <input class="input" id="pmFile" type="file" accept="image/*" onchange="handlePhotoFile(this)" />
+        <div style="margin-top:8px;display:flex;align-items:center;gap:12px;">
+          <div id="pmPreviewBox" class="avatar-ring" style="width:64px;height:64px;font-size:1.4rem;">🏏</div>
+          <span style="font-size:0.8rem;color:var(--muted);">Auto-compressed for fast sync</span>
+        </div>
+        <input type="hidden" id="pmPhotoUrl" />
+      </div>
+      <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px;">
+        <button class="btn" type="button" onclick="closePlayerModal()">Cancel</button>
+        <button class="btn btn-gold" type="button" onclick="savePlayer()">Save Player</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TEAM MODAL -->
+  <div id="teamModal" class="modal-backdrop hidden">
+    <div class="modal-box">
+      <div class="card-title" id="tmTitle">Add / Edit Team</div>
+      <input type="hidden" id="tmId" />
+      <div class="field"><label>Team Name *</label><input class="input" id="tmName" type="text" /></div>
+      <div class="field"><label>Short Code (e.g. MUM)</label><input class="input" id="tmShort" type="text" maxlength="5" /></div>
+      <div class="field"><label>Total Budget (₹)</label><input class="input" id="tmBudget" type="number" /></div>
+      <div class="field"><label>Remaining Budget (₹)</label><input class="input" id="tmRemaining" type="number" /></div>
+      <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px;">
+        <button class="btn" type="button" onclick="closeTeamModal()">Cancel</button>
+        <button class="btn btn-gold" type="button" onclick="saveTeam()">Save Team</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+
+  <script>
+    const firebaseConfig = {
+      apiKey: "AIzaSyDj04Qjsf0kR8fgtLYAN50i9kH3aml8xX8",
+      authDomain: "jbpl-2027-auction.firebaseapp.com",
+      databaseURL: "https://jbpl-2027-auction-default-rtdb.firebaseio.com",
+      projectId: "jbpl-2027-auction",
+      storageBucket: "jbpl-2027-auction.firebasestorage.app",
+      messagingSenderId: "455647809256",
+      appId: "1:455647809256:web:d80471cd3425fdc415835d",
+      measurementId: "G-27C4NBMSCF"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+    const ROOT_REF = db.ref("jbpl2027");
+    const DEFAULT_PIN = "2027";
+
+    let STATE = {
+      settings: {
+        title: "JBPL 2027",
+        defaultBasePrice: 1000000,
+        defaultIncrement: 100000,
+        adminPin: DEFAULT_PIN
+      },
+      auction: {
+        status: "LIVE",
+        currentPlayerId: "",
+        highestBid: 0,
+        highestTeamId: ""
+      },
+      players: [],
+      teams: [],
+      bids: [],
+      undoStack: []
+    };
+
+    let isAdminUnlocked = sessionStorage.getItem("jbpl_admin_ok") === "1";
+    let isFirstLoad = true;
+
+    function esc(s) {
+      return String(s == null ? "" : s)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function fmtINR(n) {
+      const num = Number(n) || 0;
+      return "₹" + num.toLocaleString("en-IN");
+    }
+
+    function toast(msg, isErr) {
+      const el = document.getElementById("toast");
+      el.innerText = msg;
+      el.style.borderColor = isErr ? "#ef4444" : "#ffd700";
+      el.style.display = "block";
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => { el.style.display = "none"; }, 3000);
+    }
+
+    function seedInitialDataIfEmpty(snapVal) {
+      if (snapVal && snapVal.players && Object.keys(snapVal.players).length > 0) return false;
+      const initial = {
+        settings: {
+          title: "JBPL 2027",
+          defaultBasePrice: 1000000,
+          defaultIncrement: 100000,
+          adminPin: DEFAULT_PIN
+        },
+        auction: {
+          status: "LIVE",
+          currentPlayerId: "P1",
+          highestBid: 0,
+          highestTeamId: ""
+        },
+        players: {
+          P1: { id: "P1", name: "Rahul Sharma", role: "Batsman", style: "Right-hand bat • Right-arm offbreak", basePrice: 1000000, stats: "120 Matches, 3400 Runs", status: "AVAILABLE", soldPrice: 0, winningTeamId: "", photoUrl: "" },
+          P2: { id: "P2", name: "Amit Verma", role: "All-Rounder", style: "Right-hand bat • Right-arm medium", basePrice: 1500000, stats: "85 Matches, 1650 Runs, 72 Wkts", status: "AVAILABLE", soldPrice: 0, winningTeamId: "", photoUrl: "" },
+          P3: { id: "P3", name: "Vikram Singh", role: "Bowler", style: "Left-hand bat • Left-arm fast", basePrice: 1000000, stats: "95 Matches, 134 Wkts", status: "AVAILABLE", soldPrice: 0, winningTeamId: "", photoUrl: "" },
+          P4: { id: "P4", name: "Sachin Deshmukh", role: "Wicket-Keeper", style: "Right-hand bat", basePrice: 1200000, stats: "70 Matches, 1980 Runs", status: "AVAILABLE", soldPrice: 0, winningTeamId: "", photoUrl: "" },
+          P5: { id: "P5", name: "Kunal Pandya", role: "All-Rounder", style: "Left-hand bat • Slow left-arm", basePrice: 2000000, stats: "110 Matches, 2210 Runs, 90 Wkts", status: "AVAILABLE", soldPrice: 0, winningTeamId: "", photoUrl: "" }
+        },
+        teams: {
+          T1: { id: "T1", name: "Mumbai Challengers", short: "MUM", totalBudget: 10000000, remainingBudget: 10000000 },
+          T2: { id: "T2", name: "Royal Pune Strikers", short: "PUN", totalBudget: 10000000, remainingBudget: 10000000 },
+          T3: { id: "T3", name: "Gujarat Titans XI", short: "GUJ", totalBudget: 10000000, remainingBudget: 10000000 },
+          T4: { id: "T4", name: "Nashik Royals", short: "NSK", totalBudget: 10000000, remainingBudget: 10000000 }
+        },
+        bids: {},
+        undoStack: []
+      };
+      ROOT_REF.set(initial);
+      return true;
+    }
+
+    function objToArray(obj) {
+      if (!obj || typeof obj !== "object") return [];
+      return Object.keys(obj).map(k => Object.assign({ id: k }, obj[k]));
+    }
+
+    ROOT_REF.on("value", (snap) => {
+      const val = snap.val();
+      if (isFirstLoad) {
+        isFirstLoad = false;
+        if (seedInitialDataIfEmpty(val)) return;
+      }
+      if (!val) return;
+
+      STATE.settings = Object.assign({
+        title: "JBPL 2027",
+        defaultBasePrice: 1000000,
+        defaultIncrement: 100000,
+        adminPin: DEFAULT_PIN
+      }, val.settings || {});
+
+      STATE.auction = Object.assign({
+        status: "LIVE",
+        currentPlayerId: "",
+        highestBid: 0,
+        highestTeamId: ""
+      }, val.auction || {});
+
+      STATE.players = objToArray(val.players);
+      STATE.teams = objToArray(val.teams);
+      STATE.bids = objToArray(val.bids).sort((a, b) => (b.ts || 0) - (a.ts || 0));
+      STATE.undoStack = Array.isArray(val.undoStack) ? val.undoStack : [];
+
+      renderAll();
+    });
+
+    function getPlayerById(id) {
+      return STATE.players.find(p => String(p.id) === String(id)) || null;
+    }
+
+    function getTeamById(id) {
+      return STATE.teams.find(t => String(t.id) === String(id)) || null;
+    }
+
+    function getQueuePlayers() {
+      return STATE.players.filter(p => {
+        const st = String(p.status || "AVAILABLE").toUpperCase();
+        return st === "AVAILABLE" || st === "UNSOLD";
+      });
+    }
+
+    function renderAll() {
+      document.getElementById("hdrTitle").innerText = STATE.settings.title || "JBPL 2027";
+      const st = String(STATE.auction.status || "LIVE").toUpperCase();
+      const badge = document.getElementById("hdrStatusBadge");
+      badge.className = "live-pill" + (st === "PAUSED" ? " paused" : (st === "COMPLETED" ? " done" : ""));
+      badge.innerText = "● " + st;
+
+      const soldCount = STATE.players.filter(p => p.status === "SOLD").length;
+      const unsoldCount = STATE.players.filter(p => p.status === "UNSOLD").length;
+      const availCount = STATE.players.filter(p => (p.status || "AVAILABLE") === "AVAILABLE").length;
+
+      ["tv", "adm"].forEach(prefix => {
+        document.getElementById(prefix + "StatSold").innerText = soldCount;
+        document.getElementById(prefix + "StatUnsold").innerText = unsoldCount;
+        document.getElementById(prefix + "StatAvail").innerText = availCount;
+        document.getElementById(prefix + "StatStatus").innerText = st;
+      });
+
+      renderLiveView();
+      if (isAdminUnlocked) {
+        renderAdminView();
+      }
+    }
+
+    function avatarHtml(photoUrl, name, sizePx) {
+      const px = sizePx || 112;
+      if (photoUrl) {
+        return `<div class="avatar-ring" style="width:${px}px;height:${px}px;"><img src="${esc(photoUrl)}" alt="${esc(name)}"></div>`;
+      }
+      return `<div class="avatar-ring" style="width:${px}px;height:${px}px;font-size:${Math.round(px * 0.4)}px;">🏏</div>`;
+    }
+
+    function renderLiveView() {
+      const curPlayer = getPlayerById(STATE.auction.currentPlayerId);
+      const leadTeam = getTeamById(STATE.auction.highestTeamId);
+      const podEl = document.getElementById("tvPodiumBody");
+
+      if (!curPlayer) {
+        podEl.innerHTML = `<div style="padding:36px;text-align:center;color:var(--muted);">No active player on podium right now.</div>`;
+      } else {
+        const baseAmt = Number(curPlayer.basePrice) || 0;
+        const highAmt = Number(STATE.auction.highestBid) || 0;
+        const displayHigh = highAmt > 0 ? fmtINR(highAmt) : fmtINR(baseAmt);
+        const leadText = leadTeam ? `Leading: ${esc(leadTeam.name)} (${esc(leadTeam.short)})` : "No Bids Yet";
+
+        podEl.innerHTML = `
+          <div class="podium-top">
+            ${avatarHtml(curPlayer.photoUrl, curPlayer.name, 116)}
+            <div>
+              <div class="role-badge">${esc(curPlayer.role || "Player")}</div>
+              <div class="player-name">${esc(curPlayer.name)}</div>
+              <div class="player-meta">${esc(curPlayer.style || "")}</div>
+              ${curPlayer.stats ? `<div class="player-meta" style="color:#cbd5e1;margin-top:6px;">📊 ${esc(curPlayer.stats)}</div>` : ""}
+            </div>
+          </div>
+          <div class="bid-boxes">
+            <div class="bid-box">
+              <div class="lbl">Base Price</div>
+              <div class="amt">${fmtINR(baseAmt)}</div>
+              <div class="sub">ID: ${esc(curPlayer.id)} • ${esc(curPlayer.status || "AVAILABLE")}</div>
+            </div>
+            <div class="bid-box highlight">
+              <div class="lbl">Current Highest Bid</div>
+              <div class="amt">${displayHigh}</div>
+              <div class="sub">${leadText}</div>
+            </div>
+          </div>
+        `;
+      }
+
+      const teamsEl = document.getElementById("tvTeamsList");
+      teamsEl.innerHTML = STATE.teams.length
+        ? STATE.teams.map(t => `
+            <div class="list-item">
+              <div><strong>${esc(t.name)}</strong> <span style="color:var(--muted);">(${esc(t.short || "")})</span></div>
+              <div style="font-weight:700;color:var(--gold);">${fmtINR(t.remainingBudget)}</div>
+            </div>
+          `).join("")
+        : `<div style="color:var(--muted);">No teams added.</div>`;
+
+      const bidsEl = document.getElementById("tvBidsList");
+      const recent = STATE.bids.slice(0, 8);
+      bidsEl.innerHTML = recent.length
+        ? recent.map(b => `
+            <div class="list-item">
+              <div><strong>${esc(b.playerName || "")}</strong> → ${esc(b.teamName || b.type || "")}</div>
+              <div style="font-weight:700;color:#4ade80;">${b.amount ? fmtINR(b.amount) : esc(b.type || "")}</div>
+            </div>
+          `).join("")
+        : `<div style="color:var(--muted);">No bid activity yet.</div>`;
+    }
+
+    function renderAdminView() {
+      const cfgInc = Number(STATE.settings.defaultIncrement) || 100000;
+      document.getElementById("admCfgIncBtn").innerText = `+${fmtINR(cfgInc)} (Cfg)`;
+
+      const queue = getQueuePlayers();
+      const sel = document.getElementById("admQueueSelect");
+      const curId = String(STATE.auction.currentPlayerId || "");
+      sel.innerHTML = `<option value="">-- Choose Player from Queue --</option>` + queue.map((p, idx) => {
+        const active = String(p.id) === curId;
+        const label = (active ? "▶ [ON PODIUM] " : `${idx + 1}. `) + `${p.name} (${p.role} • ${fmtINR(p.basePrice)})`;
+        const style = active ? `style="background:#ffd700;color:#091120;font-weight:800;"` : "";
+        return `<option value="${esc(p.id)}" ${active ? "selected" : ""} ${style}>${esc(label)}</option>`;
+      }).join("");
+
+      document.getElementById("admQueueSummary").innerText = `Selectable Queue: ${queue.length} player(s) available/unsold.`;
+
+      const curPlayer = getPlayerById(curId);
+      const leadTeam = getTeamById(STATE.auction.highestTeamId);
+      const podBox = document.getElementById("admCurrentPodiumBox");
+
+      if (!curPlayer) {
+        podBox.innerHTML = `<div style="color:var(--muted);">No player currently on podium. Use Next Player or Queue dropdown.</div>`;
+      } else {
+        podBox.innerHTML = `
+          <div style="display:flex;gap:12px;align-items:center;">
+            ${avatarHtml(curPlayer.photoUrl, curPlayer.name, 64)}
+            <div>
+              <div style="font-size:1.15rem;font-weight:800;">${esc(curPlayer.name)} <span style="color:var(--muted);font-weight:500;">(${esc(curPlayer.role)})</span></div>
+              <div style="font-size:0.88rem;color:var(--muted);margin-top:3px;">Base: ${fmtINR(curPlayer.basePrice)} • Highest: <strong style="color:var(--gold);">${STATE.auction.highestBid ? fmtINR(STATE.auction.highestBid) : "No bids yet"}</strong></div>
+              <div style="font-size:0.88rem;color:#93c5fd;margin-top:2px;">Leading Team: ${leadTeam ? esc(leadTeam.name) : "None"}</div>
+            </div>
+          </div>
+        `;
+      }
+
+      const teamSel = document.getElementById("admTeamSelect");
+      const prevTeamVal = teamSel.value;
+      teamSel.innerHTML = `<option value="">-- Select Team --</option>` + STATE.teams.map(t =>
+        `<option value="${esc(t.id)}">${esc(t.name)} (Rem: ${fmtINR(t.remainingBudget)})</option>`
+      ).join("");
+      if (prevTeamVal) teamSel.value = prevTeamVal;
+
+      const amtInput = document.getElementById("admBidAmount");
+      if (document.activeElement !== amtInput && (!amtInput.value || Number(amtInput.value) === 0)) {
+        const baseOrHigh = Number(STATE.auction.highestBid) > 0
+          ? Number(STATE.auction.highestBid) + cfgInc
+          : (curPlayer ? Number(curPlayer.basePrice) || cfgInc : cfgInc);
+        amtInput.value = baseOrHigh;
+      }
+
+      renderPlayersTable();
+      renderTeamsTable();
+      renderReports();
+      fillSettingsForm();
+    }
+
+    function pushUndoSnapshot(label) {
+      const snap = {
+        ts: Date.now(),
+        label: label || "Action",
+        auction: JSON.parse(JSON.stringify(STATE.auction)),
+        players: JSON.parse(JSON.stringify(STATE.players)),
+        teams: JSON.parse(JSON.stringify(STATE.teams))
+      };
+      const nextStack = STATE.undoStack.slice(-14).concat([snap]);
+      return ROOT_REF.child("undoStack").set(nextStack);
+    }
+
+    async function undoLastAction() {
+      if (!STATE.undoStack.length) {
+        toast("Nothing to undo.", true);
+        return;
+      }
+      const stack = STATE.undoStack.slice();
+      const last = stack.pop();
+
+      const playersObj = {};
+      (last.players || []).forEach(p => { playersObj[p.id] = p; });
+      const teamsObj = {};
+      (last.teams || []).forEach(t => { teamsObj[t.id] = t; });
+
+      await ROOT_REF.update({
+        auction: last.auction,
+        players: playersObj,
+        teams: teamsObj,
+        undoStack: stack
+      });
+      toast("Undid: " + last.label);
+    }
+
+    async function setAuctionStatus(newStatus) {
+      await pushUndoSnapshot("Status -> " + newStatus);
+      await ROOT_REF.child("auction/status").set(newStatus);
+      toast("Auction status: " + newStatus);
+    }
+
+    async function selectPlayerById(playerId) {
+      if (!playerId) return;
+      const p = getPlayerById(playerId);
+      if (!p) return;
+      await pushUndoSnapshot("Podium -> " + p.name);
+      await ROOT_REF.child("auction").update({
+        currentPlayerId: p.id,
+        highestBid: 0,
+        highestTeamId: ""
+      });
+      document.getElementById("admBidAmount").value = Number(p.basePrice) || 0;
+      toast("On podium: " + p.name);
+    }
+
+    async function stepPlayer(dir) {
+      const queue = getQueuePlayers();
+      if (!queue.length) {
+        toast("No available/unsold players in queue.", true);
+        return;
+      }
+      const idx = queue.findIndex(p => String(p.id) === String(STATE.auction.currentPlayerId));
+      const nextIdx = idx === -1
+        ? (dir < 0 ? queue.length - 1 : 0)
+        : (idx + dir + queue.length) % queue.length;
+      await selectPlayerById(queue[nextIdx].id);
+    }
+
+    function addIncrement(inc) {
+      const el = document.getElementById("admBidAmount");
+      const cur = Number(el.value) || Number(STATE.auction.highestBid) || 0;
+      el.value = cur + Number(inc);
+    }
+
+    function addConfiguredIncrement() {
+      addIncrement(Number(STATE.settings.defaultIncrement) || 100000);
+    }
+
+    async function submitBid() {
+      const p = getPlayerById(STATE.auction.currentPlayerId);
+      if (!p) {
+        toast("Select a player on podium first.", true);
+        return;
+      }
+      if (p.status === "SOLD") {
+        toast("Player is already SOLD.", true);
+        return;
+      }
+      const teamId = document.getElementById("admTeamSelect").value;
+      const team = getTeamById(teamId);
+      if (!team) {
+        toast("Please choose a bidding team.", true);
+        return;
+      }
+      const amount = Number(document.getElementById("admBidAmount").value) || 0;
+      const base = Number(p.basePrice) || 0;
+      const currentHigh = Number(STATE.auction.highestBid) || 0;
+
+      if (amount < base) {
+        toast("Bid cannot be less than Base Price (" + fmtINR(base) + ").", true);
+        return;
+      }
+      if (currentHigh > 0 && amount <= currentHigh) {
+        toast("Bid must be higher than current highest (" + fmtINR(currentHigh) + ").", true);
+        return;
+      }
+      if (amount > Number(team.remainingBudget || 0)) {
+        toast("Insufficient budget for " + team.name + "!", true);
+        return;
+      }
+
+      await pushUndoSnapshot("Bid " + fmtINR(amount) + " by " + team.short);
+      await ROOT_REF.child("auction").update({
+        highestBid: amount,
+        highestTeamId: team.id
+      });
+      await ROOT_REF.child("bids").push({
+        ts: Date.now(),
+        playerId: p.id,
+        playerName: p.name,
+        teamId: team.id,
+        teamName: team.name,
+        amount: amount,
+        type: "BID"
+      });
+      toast("Bid recorded: " + fmtINR(amount) + " (" + team.short + ")");
+    }
+
+    async function markSold() {
+      const p = getPlayerById(STATE.auction.currentPlayerId);
+      if (!p) {
+        toast("No active player on podium.", true);
+        return;
+      }
+      if (p.status === "SOLD") {
+        toast("Duplicate sale blocked: already SOLD.", true);
+        return;
+      }
+      const amount = Number(STATE.auction.highestBid) || 0;
+      const team = getTeamById(STATE.auction.highestTeamId);
+      if (!team || amount <= 0) {
+        toast("Submit a valid bid from a team before marking SOLD.", true);
+        return;
+      }
+      const rem = Number(team.remainingBudget) || 0;
+      if (amount > rem) {
+        toast("Team remaining balance is less than bid amount!", true);
+        return;
+      }
+
+      await pushUndoSnapshot("SOLD " + p.name + " to " + team.short);
+      await ROOT_REF.child("players/" + p.id).update({
+        status: "SOLD",
+        soldPrice: amount,
+        winningTeamId: team.id
+      });
+      await ROOT_REF.child("teams/" + team.id + "/remainingBudget").set(rem - amount);
+      await ROOT_REF.child("bids").push({
+        ts: Date.now(),
+        playerId: p.id,
+        playerName: p.name,
+        teamId: team.id,
+        teamName: team.name,
+        amount: amount,
+        type: "SOLD"
+      });
+      await ROOT_REF.child("auction").update({
+        currentPlayerId: "",
+        highestBid: 0,
+        highestTeamId: ""
+      });
+      toast("SOLD! " + p.name + " → " + team.name + " (" + fmtINR(amount) + ")");
+    }
+
+    async function markUnsold() {
+      const p = getPlayerById(STATE.auction.currentPlayerId);
+      if (!p) {
+        toast("No active player on podium.", true);
+        return;
+      }
+      await pushUndoSnapshot("UNSOLD " + p.name);
+      await ROOT_REF.child("players/" + p.id).update({
+        status: "UNSOLD",
+        soldPrice: 0,
+        winningTeamId: ""
+      });
+      await ROOT_REF.child("bids").push({
+        ts: Date.now(),
+        playerId: p.id,
+        playerName: p.name,
+        teamName: "-",
+        amount: 0,
+        type: "UNSOLD"
+      });
+      await ROOT_REF.child("auction").update({
+        currentPlayerId: "",
+        highestBid: 0,
+        highestTeamId: ""
+      });
+      toast(p.name + " marked UNSOLD.");
+    }
+
+    /* PLAYERS CRUD & PHOTO COMPRESSION */
+    function renderPlayersTable() {
+      const tb = document.getElementById("admPlayersTbody");
+      tb.innerHTML = STATE.players.map(p => {
+        const win = getTeamById(p.winningTeamId);
+        const av = p.photoUrl
+          ? `<img class="thumb" src="${esc(p.photoUrl)}" alt="${esc(p.name)}">`
+          : `<span class="thumb-ph">🏏</span>`;
+        return `
+          <tr>
+            <td>${esc(p.id)}</td>
+            <td>${av}</td>
+            <td><strong>${esc(p.name)}</strong></td>
+            <td>${esc(p.role || "")}</td>
+            <td>${fmtINR(p.basePrice)}</td>
+            <td><span class="badge ${esc(p.status || "AVAILABLE")}">${esc(p.status || "AVAILABLE")}</span></td>
+            <td>${Number(p.soldPrice) > 0 ? fmtINR(p.soldPrice) : "-"}</td>
+            <td>${win ? esc(win.name) : "-"}</td>
+            <td>
+              <button class="btn" style="padding:4px 9px;font-size:0.8rem;" type="button" onclick="openPlayerModal('${esc(p.id)}')">Edit</button>
+              <button class="btn btn-red" style="padding:4px 9px;font-size:0.8rem;" type="button" onclick="deletePlayer('${esc(p.id)}')">Del</button>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function openPlayerModal(id) {
+      document.getElementById("pmFile").value = "";
+      if (id) {
+        const p = getPlayerById(id);
+        if (!p) return;
+        document.getElementById("pmTitle").innerText = "Edit Player (" + p.id + ")";
+        document.getElementById("pmId").value = p.id;
+        document.getElementById("pmName").value = p.name || "";
+        document.getElementById("pmRole").value = p.role || "Batsman";
+        document.getElementById("pmStyle").value = p.style || "";
+        document.getElementById("pmBasePrice").value = p.basePrice || STATE.settings.defaultBasePrice;
+        document.getElementById("pmStats").value = p.stats || "";
+        document.getElementById("pmPhotoUrl").value = p.photoUrl || "";
+        document.getElementById("pmPreviewBox").innerHTML = p.photoUrl
+          ? `<img src="${esc(p.photoUrl)}" alt="">`
+          : "🏏";
+      } else {
+        document.getElementById("pmTitle").innerText = "Add New Player";
+        document.getElementById("pmId").value = "";
+        document.getElementById("pmName").value = "";
+        document.getElementById("pmRole").value = "Batsman";
+        document.getElementById("pmStyle").value = "";
+        document.getElementById("pmBasePrice").value = STATE.settings.defaultBasePrice || 1000000;
+        document.getElementById("pmStats").value = "";
+        document.getElementById("pmPhotoUrl").value = "";
+        document.getElementById("pmPreviewBox").innerHTML = "🏏";
+      }
+      document.getElementById("playerModal").classList.remove("hidden");
+    }
+
+    function closePlayerModal() {
+      document.getElementById("playerModal").classList.add("hidden");
+    }
+
+    function handlePhotoFile(input) {
+      if (!input.files || !input.files[0]) return;
+      const file = input.files[0];
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          const maxDim = 360;
+          const ratio = Math.min(maxDim / (img.width || maxDim), maxDim / (img.height || maxDim), 1);
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.max(1, Math.round((img.width || maxDim) * ratio));
+          canvas.height = Math.max(1, Math.round((img.height || maxDim) * ratio));
+          canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+          const compressed = canvas.toDataURL("image/jpeg", 0.72);
+          document.getElementById("pmPhotoUrl").value = compressed;
+          document.getElementById("pmPreviewBox").innerHTML = `<img src="${compressed}" alt="">`;
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    async function savePlayer() {
+      const name = document.getElementById("pmName").value.trim();
+      if (!name) {
+        toast("Player name is required.", true);
+        return;
+      }
+      const existingId = document.getElementById("pmId").value;
+      const nextNum = STATE.players.reduce((m, p) => {
+        const n = parseInt(String(p.id).replace(/\D/g, ""), 10);
+        return (!isNaN(n) && n > m) ? n : m;
+      }, 0) + 1;
+      const id = existingId || ("P" + nextNum);
+      const prev = existingId ? getPlayerById(existingId) : null;
+
+      await pushUndoSnapshot("Save Player " + name);
+      await ROOT_REF.child("players/" + id).set({
+        id: id,
+        name: name,
+        role: document.getElementById("pmRole").value,
+        style: document.getElementById("pmStyle").value.trim(),
+        basePrice: Number(document.getElementById("pmBasePrice").value) || 0,
+        stats: document.getElementById("pmStats").value.trim(),
+        photoUrl: document.getElementById("pmPhotoUrl").value || "",
+        status: prev ? (prev.status || "AVAILABLE") : "AVAILABLE",
+        soldPrice: prev ? (prev.soldPrice || 0) : 0,
+        winningTeamId: prev ? (prev.winningTeamId || "") : ""
+      });
+      closePlayerModal();
+      toast("Player saved: " + name);
+    }
+
+    async function deletePlayer(id) {
+      if (!confirm("Delete player " + id + "?")) return;
+      await pushUndoSnapshot("Delete Player " + id);
+      await ROOT_REF.child("players/" + id).remove();
+      toast("Player deleted.");
+    }
+
+    /* TEAMS CRUD */
+    function renderTeamsTable() {
+      const tb = document.getElementById("admTeamsTbody");
+      tb.innerHTML = STATE.teams.map(t => `
+        <tr>
+          <td>${esc(t.id)}</td>
+          <td><strong>${esc(t.name)}</strong></td>
+          <td>${esc(t.short || "")}</td>
+          <td>${fmtINR(t.totalBudget)}</td>
+          <td style="color:var(--gold);font-weight:700;">${fmtINR(t.remainingBudget)}</td>
+          <td>
+            <button class="btn" style="padding:4px 9px;font-size:0.8rem;" type="button" onclick="openTeamModal('${esc(t.id)}')">Edit</button>
+            <button class="btn btn-red" style="padding:4px 9px;font-size:0.8rem;" type="button" onclick="deleteTeam('${esc(t.id)}')">Del</button>
+          </td>
+        </tr>
+      `).join("");
+    }
+
+    function openTeamModal(id) {
+      if (id) {
+        const t = getTeamById(id);
+        if (!t) return;
+        document.getElementById("tmTitle").innerText = "Edit Team (" + t.id + ")";
+        document.getElementById("tmId").value = t.id;
+        document.getElementById("tmName").value = t.name || "";
+        document.getElementById("tmShort").value = t.short || "";
+        document.getElementById("tmBudget").value = t.totalBudget || 10000000;
+        document.getElementById("tmRemaining").value = t.remainingBudget || 10000000;
+      } else {
+        document.getElementById("tmTitle").innerText = "Add New Team";
+        document.getElementById("tmId").value = "";
+        document.getElementById("tmName").value = "";
+        document.getElementById("tmShort").value = "";
+        document.getElementById("tmBudget").value = 10000000;
+        document.getElementById("tmRemaining").value = 10000000;
+      }
+      document.getElementById("teamModal").classList.remove("hidden");
+    }
+
+    function closeTeamModal() {
+      document.getElementById("teamModal").classList.add("hidden");
+    }
+
+    async function saveTeam() {
+      const name = document.getElementById("tmName").value.trim();
+      if (!name) {
+        toast("Team name is required.", true);
+        return;
+      }
+      const existingId = document.getElementById("tmId").value;
+      const nextNum = STATE.teams.reduce((m, t) => {
+        const n = parseInt(String(t.id).replace(/\D/g, ""), 10);
+        return (!isNaN(n) && n > m) ? n : m;
+      }, 0) + 1;
+      const id = existingId || ("T" + nextNum);
+
+      await pushUndoSnapshot("Save Team " + name);
+      await ROOT_REF.child("teams/" + id).set({
+        id: id,
+        name: name,
+        short: document.getElementById("tmShort").value.trim().toUpperCase(),
+        totalBudget: Number(document.getElementById("tmBudget").value) || 0,
+        remainingBudget: Number(document.getElementById("tmRemaining").value) || 0
+      });
+      closeTeamModal();
+      toast("Team saved: " + name);
+    }
+
+    async function deleteTeam(id) {
+      if (!confirm("Delete team " + id + "?")) return;
+      await pushUndoSnapshot("Delete Team " + id);
+      await ROOT_REF.child("teams/" + id).remove();
+      toast("Team deleted.");
+    }
+
+    /* REPORTS & SETTINGS */
+    function renderReports() {
+      const el = document.getElementById("admReportsContent");
+      el.innerHTML = STATE.teams.map(t => {
+        const squad = STATE.players.filter(p => p.status === "SOLD" && String(p.winningTeamId) === String(t.id));
+        const spent = squad.reduce((s, p) => s + (Number(p.soldPrice) || 0), 0);
+        const listText = squad.length
+          ? squad.map(p => `${esc(p.name)} (${fmtINR(p.soldPrice)})`).join(", ")
+          : "No players bought yet";
+        return `
+          <div class="list-item" style="flex-direction:column;align-items:flex-start;gap:4px;">
+            <div style="width:100%;display:flex;justify-content:space-between;">
+              <strong>${esc(t.name)} (${squad.length} players)</strong>
+              <span style="color:var(--gold);">Spent: ${fmtINR(spent)} • Rem: ${fmtINR(t.remainingBudget)}</span>
+            </div>
+            <div style="font-size:0.84rem;color:var(--muted);">${listText}</div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function exportPlayersCsv() {
+      const rows = [["ID", "Name", "Role", "BasePrice", "Status", "SoldPrice", "WinningTeam"]];
+      STATE.players.forEach(p => {
+        const win = getTeamById(p.winningTeamId);
+        rows.push([
+          p.id,
+          `"${String(p.name || "").replace(/"/g, '""')}"`,
+          p.role || "",
+          p.basePrice || 0,
+          p.status || "AVAILABLE",
+          p.soldPrice || 0,
+          win ? `"${String(win.name).replace(/"/g, '""')}"` : ""
+        ]);
+      });
+      const csv = rows.map(r => r.join(",")).join("\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "jbpl-2027-auction-report.csv";
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function fillSettingsForm() {
+      const s = STATE.settings;
+      if (document.activeElement.id !== "setTitle") document.getElementById("setTitle").value = s.title || "";
+      if (document.activeElement.id !== "setBasePrice") document.getElementById("setBasePrice").value = s.defaultBasePrice || 1000000;
+      if (document.activeElement.id !== "setIncrement") document.getElementById("setIncrement").value = s.defaultIncrement || 100000;
+      if (document.activeElement.id !== "setPin") document.getElementById("setPin").value = s.adminPin || DEFAULT_PIN;
+    }
+
+    async function saveSettings() {
+      const title = document.getElementById("setTitle").value.trim() || "JBPL 2027";
+      const basePrice = Number(document.getElementById("setBasePrice").value) || 1000000;
+      const increment = Number(document.getElementById("setIncrement").value) || 100000;
+      const pin = document.getElementById("setPin").value.trim() || DEFAULT_PIN;
+
+      await ROOT_REF.child("settings").update({
+        title: title,
+        defaultBasePrice: basePrice,
+        defaultIncrement: increment,
+        adminPin: pin
+      });
+      toast("Settings saved.");
+    }
+
+    /* NAVIGATION & PIN */
+    function switchMode(mode) {
+      const isAdm = mode === "admin";
+      document.getElementById("viewLive").classList.toggle("hidden", isAdm);
+      document.getElementById("viewAdmin").classList.toggle("hidden", !isAdm);
+      document.getElementById("btnViewLive").classList.toggle("active-tab", !isAdm);
+      document.getElementById("btnViewAdmin").classList.toggle("active-tab", isAdm);
+      if (isAdm) renderAdminView();
+    }
+
+    function openAdminGate() {
+      if (isAdminUnlocked) {
+        switchMode("admin");
+        return;
+      }
+      document.getElementById("pinInput").value = "";
+      document.getElementById("pinModal").classList.remove("hidden");
+      setTimeout(() => document.getElementById("pinInput").focus(), 50);
+    }
+
+    function closePinModal() {
+      document.getElementById("pinModal").classList.add("hidden");
+    }
+
+    function verifyPin() {
+      const entered = document.getElementById("pinInput").value.trim();
+      const expected = String(STATE.settings.adminPin || DEFAULT_PIN).trim();
+      if (entered === expected) {
+        isAdminUnlocked = true;
+        sessionStorage.setItem("jbpl_admin_ok", "1");
+        closePinModal();
+        switchMode("admin");
+        toast("Admin unlocked!");
+      } else {
+        toast("Wrong PIN!", true);
+      }
+    }
+
+    function logoutAdmin() {
+      isAdminUnlocked = false;
+      sessionStorage.removeItem("jbpl_admin_ok");
+      switchMode("live");
+      toast("Logged out of Admin.");
+    }
+
+    function switchAdminTab(tab) {
+      const tabs = ["bid", "players", "teams", "reports", "settings"];
+      tabs.forEach(t => {
+        const cap = t.charAt(0).toUpperCase() + t.slice(1);
+        document.getElementById("admSection" + cap).classList.toggle("hidden", t !== tab);
+        document.getElementById("admTab" + cap).classList.toggle("active-tab", t === tab);
+      });
+    }
+
+    function copyShareLink() {
+      const url = window.location.href.split("#")[0];
+      navigator.clipboard.writeText(url).then(() => {
+        toast("WhatsApp share link copied!");
+      }).catch(() => {
+        toast(url);
+      });
+    }
+  </script>
+</body>
+</html>
