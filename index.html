@@ -1708,14 +1708,20 @@
     }
 
     function pushUndoSnapshot(label) {
+      const lightPlayers = STATE.players.map(p => {
+        const copy = Object.assign({}, p);
+        delete copy.photoUrl;
+        return copy;
+      });
       const snap = {
         ts: Date.now(),
         label: label || "Action",
-        auction: JSON.parse(JSON.stringify(STATE.auction)),
-        players: JSON.parse(JSON.stringify(STATE.players)),
-        teams: JSON.parse(JSON.stringify(STATE.teams))
+        auction: Object.assign({}, STATE.auction),
+        players: lightPlayers,
+        teams: STATE.teams.map(t => Object.assign({}, t))
       };
       const nextStack = STATE.undoStack.slice(-14).concat([snap]);
+      STATE.undoStack = nextStack;
       return ROOT_REF.child("undoStack").set(nextStack);
     }
 
@@ -1728,10 +1734,18 @@
       const last = stack.pop();
 
       const playersObj = {};
-      (last.players || []).forEach(p => { playersObj[p.id] = p; });
+      (last.players || []).forEach(p => {
+        const restored = Object.assign({}, p);
+        const currentPlayer = getPlayerById(p.id);
+        if (!restored.photoUrl && currentPlayer && currentPlayer.photoUrl) {
+          restored.photoUrl = currentPlayer.photoUrl;
+        }
+        playersObj[p.id] = restored;
+      });
       const teamsObj = {};
       (last.teams || []).forEach(t => { teamsObj[t.id] = t; });
 
+      STATE.undoStack = stack;
       await ROOT_REF.update({
         auction: last.auction,
         players: playersObj,
@@ -1789,7 +1803,26 @@
       selectedBiddingTeamId = String(teamId || "");
       const sel = document.getElementById("admTeamSelect");
       if (sel) sel.value = selectedBiddingTeamId;
-      renderAdminView();
+
+      const teamBtnsEl = document.getElementById("admTeamButtons");
+      if (teamBtnsEl) {
+        teamBtnsEl.innerHTML = STATE.teams.map(t => {
+          const isSel = String(t.id) === String(selectedBiddingTeamId);
+          const logoPart = typeof teamLogoHtml === "function"
+            ? teamLogoHtml(t.logoUrl, t.short || t.name, 36)
+            : "";
+          return `
+            <button type="button" class="team-pick-btn ${isSel ? "selected" : ""}" onclick="selectBiddingTeam('${esc(t.id)}')">
+              ${logoPart}
+              <div>
+                <div class="t-top">${isSel ? "✓ " : ""}${esc(t.name)} (${esc(t.short || "")})</div>
+                <div class="t-rem">Purse: ${fmtINR(t.remainingBudget)}</div>
+              </div>
+            </button>
+          `;
+        }).join("");
+      }
+      updateBidControlsLock();
     }
 
     function updateBidControlsLock() {
@@ -1851,7 +1884,7 @@
       toast("Quick bid buttons updated!");
     }
 
-    async function submitBid() {
+    function submitBid() {
       const p = getPlayerById(STATE.auction.currentPlayerId);
       if (!p) {
         toast("Select a player on podium first.", true);
@@ -1861,14 +1894,15 @@
         toast("Player is already SOLD.", true);
         return;
       }
-      const teamId = String(selectedBiddingTeamId || "");
+      const teamSelect = document.getElementById("admTeamSelect");
+      const teamId = selectedBiddingTeamId || (teamSelect ? teamSelect.value : "");
       const team = getTeamById(teamId);
       if (!team) {
-        toast("Please select a bidding team first.", true);
-        updateBidControlsLock();
+        toast("Please choose a bidding team.", true);
         return;
       }
-      const amount = Number(document.getElementById("admBidAmount").value) || 0;
+      const amountInput = document.getElementById("admBidAmount");
+      const amount = Number(amountInput ? amountInput.value : 0) || 0;
       const base = Number(p.basePrice) || 0;
       const currentHigh = Number(STATE.auction.highestBid) || 0;
 
@@ -1885,21 +1919,47 @@
         return;
       }
 
-      await pushUndoSnapshot("Bid " + fmtINR(amount) + " by " + team.short);
-      await ROOT_REF.child("auction").update({
-        highestBid: amount,
-        highestTeamId: team.id
-      });
-      await ROOT_REF.child("bids").push({
-        ts: Date.now(),
+      const nowTs = Date.now();
+      const bidRecord = {
+        ts: nowTs,
         playerId: p.id,
         playerName: p.name,
         teamId: team.id,
         teamName: team.name,
         amount: amount,
         type: "BID"
+      };
+
+      // Save a lightweight undo snapshot before mutating the local state.
+      const undoWrite = pushUndoSnapshot("Bid " + fmtINR(amount) + " by " + (team.short || team.name));
+      if (undoWrite && typeof undoWrite.catch === "function") {
+        undoWrite.catch((err) => {
+          console.warn("Undo snapshot sync failed:", err);
+        });
+      }
+
+      // Optimistic UI: update local state immediately, without waiting for Firebase.
+      STATE.auction.highestBid = amount;
+      STATE.auction.highestTeamId = team.id;
+      STATE.bids.unshift(bidRecord);
+
+      renderAdminView();
+      const liveView = document.getElementById("viewLive");
+      if (liveView && !liveView.classList.contains("hidden")) {
+        renderLiveView();
+      }
+      toast("Bid recorded: " + fmtINR(amount) + " (" + (team.short || team.name) + ")");
+
+      // Send both auction state and bid history writes in parallel.
+      Promise.all([
+        ROOT_REF.child("auction").update({
+          highestBid: amount,
+          highestTeamId: team.id
+        }),
+        ROOT_REF.child("bids").push(bidRecord)
+      ]).catch((err) => {
+        toast("Sync warning: " + (err && err.message ? err.message : "check network"), true);
       });
-      toast("Bid recorded: " + fmtINR(amount) + " (" + team.short + ")");
     }
 
     async function markSold() {
