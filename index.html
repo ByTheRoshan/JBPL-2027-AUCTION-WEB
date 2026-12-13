@@ -1449,21 +1449,39 @@
       selectPlayerById(queue[nextIdx].id);
     }
 
-    function addIncrement(inc) {
+    function applyQuickInc(index) {
       if (!selectedBiddingTeamId || !getTeamById(selectedBiddingTeamId)) {
         toast("Select a team first!", true);
         return;
       }
       const p = getPlayerById(STATE.auction.currentPlayerId);
-      const base = p ? (Number(p.basePrice) || 0) : 0;
+      if (!p) {
+        toast("Select a player on podium first.", true);
+        return;
+      }
+      if (p.status === "SOLD") {
+        toast("Player is already SOLD.", true);
+        return;
+      }
+
+      const qIncs = Array.isArray(STATE.settings.quickIncrements) && STATE.settings.quickIncrements.length === 3
+        ? STATE.settings.quickIncrements
+        : [500, 500000, 1000000];
+      const inc = Number(qIncs[index]) || 0;
+      if (inc <= 0) return;
+
+      const base = Number(p.basePrice) || 0;
       const high = Number(STATE.auction.highestBid) || 0;
       const el = document.getElementById("admBidAmount");
       const rawVal = Number(el.value) || 0;
       const baseline = Math.max(rawVal, high, base);
-      el.value = baseline + Number(inc);
+      const nextAmount = baseline + inc;
+
+      el.value = nextAmount;
+      submitBid(nextAmount);
     }
 
-    function submitBid() {
+    function submitBid(overrideAmount) {
       const p = getPlayerById(STATE.auction.currentPlayerId);
       if (!p) { toast("Select a player on podium first.", true); return; }
       if (p.status === "SOLD") { toast("Player is already SOLD.", true); return; }
@@ -1472,13 +1490,18 @@
       const team = getTeamById(teamId);
       if (!team) { toast("Please choose a bidding team.", true); return; }
 
-      const amount = Number(document.getElementById("admBidAmount").value) || 0;
+      const el = document.getElementById("admBidAmount");
+      const amount = (typeof overrideAmount === "number" && !isNaN(overrideAmount))
+        ? overrideAmount
+        : (Number(el.value) || 0);
       const base = Number(p.basePrice) || 0;
       const currentHigh = Number(STATE.auction.highestBid) || 0;
 
       if (amount < base) { toast("Bid cannot be less than Base Price (" + fmtINR(base) + ").", true); return; }
       if (currentHigh > 0 && amount <= currentHigh) { toast("Bid must be higher than " + fmtINR(currentHigh) + ".", true); return; }
       if (amount > Number(team.remainingBudget || 0)) { toast("Insufficient budget for " + team.name + "!", true); return; }
+
+      if (el) el.value = amount;
 
       const bidRecord = {
         ts: Date.now(),
@@ -1495,7 +1518,7 @@
       STATE.auction.highestTeamId = team.id;
       STATE.bids.unshift(bidRecord);
       renderAll();
-      broadcastInstantState();
+      if (typeof broadcastInstantState === "function") broadcastInstantState();
       toast("Bid: " + fmtINR(amount) + " (" + team.short + ")");
 
       ROOT_REF.child("auction").update({ highestBid: amount, highestTeamId: team.id }).catch(() => {});
@@ -2005,13 +2028,6 @@
         hint.style.color = hasTeam ? "#4ade80" : "#facc15";
         hint.innerText = hasTeam ? ("Selected: " + t.name) : "Select a team first to enable +buttons";
       }
-    }
-
-    function applyQuickInc(index) {
-      const qIncs = Array.isArray(STATE.settings.quickIncrements) && STATE.settings.quickIncrements.length === 3
-        ? STATE.settings.quickIncrements
-        : [100000, 500000, 1000000];
-      addIncrement(Number(qIncs[index]) || 0);
     }
 
     function openIncConfigModal() {
