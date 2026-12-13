@@ -365,6 +365,7 @@
             <thead>
               <tr>
                 <th>ID</th>
+                <th>Logo</th>
                 <th>Team Name</th>
                 <th>Short</th>
                 <th>Total Budget</th>
@@ -475,6 +476,15 @@
       <div class="field"><label>Short Code (e.g. MUM)</label><input class="input" id="tmShort" type="text" maxlength="5" /></div>
       <div class="field"><label>Total Budget (₹)</label><input class="input" id="tmBudget" type="number" /></div>
       <div class="field"><label>Remaining Budget (₹)</label><input class="input" id="tmRemaining" type="number" /></div>
+      <div class="field">
+        <label>Team Logo (From PC)</label>
+        <input class="input" id="tmFile" type="file" accept="image/*" onchange="handleTeamLogoFile(this)" />
+        <div style="margin-top:8px;display:flex;align-items:center;gap:12px;">
+          <div id="tmPreviewBox" class="avatar-ring" style="width:56px;height:56px;font-size:1.2rem;">🛡️</div>
+          <span style="font-size:0.8rem;color:var(--muted);">Auto-compressed for fast sync</span>
+        </div>
+        <input type="hidden" id="tmLogoUrl" />
+      </div>
       <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px;">
         <button class="btn" type="button" onclick="closeTeamModal()">Cancel</button>
         <button class="btn btn-gold" type="button" onclick="saveTeam()">Save Team</button>
@@ -689,6 +699,37 @@
       return `<div class="avatar-ring" style="width:${px}px;height:${px}px;font-size:${Math.round(px * 0.4)}px;">🏏</div>`;
     }
 
+    function teamLogoHtml(logoUrl, shortOrName, sizePx) {
+      const px = sizePx || 38;
+      const fallback = (shortOrName || "TM").slice(0, 3).toUpperCase();
+      if (logoUrl) {
+        return `<div class="avatar-ring" style="width:${px}px;height:${px}px;font-size:${Math.max(11, Math.round(px * 0.34))}px;"><img src="${esc(logoUrl)}" alt="${esc(shortOrName || "")}"></div>`;
+      }
+      return `<div class="avatar-ring" style="width:${px}px;height:${px}px;font-size:${Math.max(11, Math.round(px * 0.34))}px;">${esc(fallback)}</div>`;
+    }
+
+    function handleTeamLogoFile(input) {
+      if (!input.files || !input.files[0]) return;
+      const file = input.files[0];
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          const maxDim = 240;
+          const ratio = Math.min(maxDim / (img.width || maxDim), maxDim / (img.height || maxDim), 1);
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.max(1, Math.round((img.width || maxDim) * ratio));
+          canvas.height = Math.max(1, Math.round((img.height || maxDim) * ratio));
+          canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+          const compressed = canvas.toDataURL("image/png");
+          document.getElementById("tmLogoUrl").value = compressed;
+          document.getElementById("tmPreviewBox").innerHTML = `<img src="${compressed}" alt="">`;
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
     function renderLiveView() {
       const curPlayer = getPlayerById(STATE.auction.currentPlayerId);
       const leadTeam = getTeamById(STATE.auction.highestTeamId);
@@ -731,7 +772,7 @@
       teamsEl.innerHTML = STATE.teams.length
         ? STATE.teams.map(t => `
             <div class="list-item">
-              <div><strong>${esc(t.name)}</strong> <span style="color:var(--muted);">(${esc(t.short || "")})</span></div>
+              <div style="display:flex;align-items:center;gap:10px;">${teamLogoHtml(t.logoUrl, t.short || t.name, 36)}<div><strong>${esc(t.name)}</strong> <span style="color:var(--muted);">(${esc(t.short || "")})</span></div></div>
               <div style="font-weight:700;color:var(--gold);">${fmtINR(t.remainingBudget)}</div>
             </div>
           `).join("")
@@ -802,8 +843,13 @@
         const isSel = String(t.id) === String(selectedBiddingTeamId);
         return `
           <button type="button" class="team-pick-btn ${isSel ? "selected" : ""}" onclick="selectBiddingTeam('${esc(t.id)}')">
-            <div class="t-top">${isSel ? "✓ " : ""}${esc(t.name)} (${esc(t.short || "")})</div>
-            <div class="t-rem">Purse: ${fmtINR(t.remainingBudget)}</div>
+            <div style="display:flex;align-items:center;gap:9px;">
+              ${teamLogoHtml(t.logoUrl, t.short || t.name, 34)}
+              <div>
+                <div class="t-top">${isSel ? "✓ " : ""}${esc(t.name)} (${esc(t.short || "")})</div>
+                <div class="t-rem">Purse: ${fmtINR(t.remainingBudget)}</div>
+              </div>
+            </div>
           </button>
         `;
       }).join("");
@@ -1212,6 +1258,7 @@
       tb.innerHTML = STATE.teams.map(t => `
         <tr>
           <td>${esc(t.id)}</td>
+          <td>${teamLogoHtml(t.logoUrl, t.short || t.name, 38)}</td>
           <td><strong>${esc(t.name)}</strong></td>
           <td>${esc(t.short || "")}</td>
           <td>${fmtINR(t.totalBudget)}</td>
@@ -1225,6 +1272,7 @@
     }
 
     function openTeamModal(id) {
+      document.getElementById("tmFile").value = "";
       if (id) {
         const t = getTeamById(id);
         if (!t) return;
@@ -1234,6 +1282,10 @@
         document.getElementById("tmShort").value = t.short || "";
         document.getElementById("tmBudget").value = t.totalBudget || 10000000;
         document.getElementById("tmRemaining").value = t.remainingBudget || 10000000;
+        document.getElementById("tmLogoUrl").value = t.logoUrl || "";
+        document.getElementById("tmPreviewBox").innerHTML = t.logoUrl
+          ? '<img src="' + esc(t.logoUrl) + '" alt="">'
+          : "🛡️";
       } else {
         document.getElementById("tmTitle").innerText = "Add New Team";
         document.getElementById("tmId").value = "";
@@ -1241,6 +1293,8 @@
         document.getElementById("tmShort").value = "";
         document.getElementById("tmBudget").value = 10000000;
         document.getElementById("tmRemaining").value = 10000000;
+        document.getElementById("tmLogoUrl").value = "";
+        document.getElementById("tmPreviewBox").innerHTML = "🛡️";
       }
       document.getElementById("teamModal").classList.remove("hidden");
     }
@@ -1257,7 +1311,7 @@
       }
       const existingId = document.getElementById("tmId").value;
       const nextNum = STATE.teams.reduce((m, t) => {
-        const n = parseInt(String(t.id).replace(/\D/g, ""), 10);
+        const n = parseInt(String(t.id).replace(/\\D/g, ""), 10);
         return (!isNaN(n) && n > m) ? n : m;
       }, 0) + 1;
       const id = existingId || ("T" + nextNum);
@@ -1268,7 +1322,8 @@
         name: name,
         short: document.getElementById("tmShort").value.trim().toUpperCase(),
         totalBudget: Number(document.getElementById("tmBudget").value) || 0,
-        remainingBudget: Number(document.getElementById("tmRemaining").value) || 0
+        remainingBudget: Number(document.getElementById("tmRemaining").value) || 0,
+        logoUrl: document.getElementById("tmLogoUrl").value || ""
       });
       closeTeamModal();
       toast("Team saved: " + name);
