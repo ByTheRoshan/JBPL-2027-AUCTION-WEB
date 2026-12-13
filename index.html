@@ -54,10 +54,11 @@
       border: none;
       background: transparent;
       color: #cbd5e1;
-      padding: 6px 13px;
+      padding: 4px 10px !important;
       border-radius: 999px;
-      font-size: 0.8rem;
+      font-size: 0.72rem !important;
       font-weight: 700;
+      gap: 4px !important;
       white-space: nowrap;
     }
     .topbar .nav-group .btn:hover {
@@ -331,7 +332,7 @@
       flex: 1;
       min-height: 0;
       display: grid;
-      grid-template-columns: 1.52fr 1fr;
+      grid-template-columns: 1.72fr 0.92fr;
       gap: 12px;
       align-items: stretch;
     }
@@ -372,20 +373,29 @@
       position: relative;
       z-index: 2;
       display: flex;
-      gap: 26px;
+      justify-content: space-between;
       align-items: center;
+      gap: 20px;
       flex: 1;
       min-height: 0;
     }
     #viewLive .portrait-ring {
-      width: clamp(210px, 31vh, 295px);
-      height: clamp(210px, 31vh, 295px);
+      width: clamp(195px, 28vh, 275px);
+      height: clamp(195px, 28vh, 275px);
       border-width: 4px;
       box-shadow: 0 0 40px rgba(250, 204, 21, 0.42), 0 14px 32px rgba(0, 0, 0, 0.72);
     }
     #viewLive .portrait-ring span,
     #viewLive .portrait-ring {
       font-size: clamp(4.2rem, 7vh, 6rem);
+    }
+    #viewLive .podium-info-right {
+      flex: 1;
+      min-width: 210px;
+      text-align: right;
+    }
+    #viewLive .podium-info-right .stat-pills-row {
+      justify-content: flex-end;
     }
     #viewLive .id-chip { margin-top: 6px; font-size: 0.72rem; }
     #viewLive .player-name { font-size: clamp(1.65rem, 2.5vw, 2.35rem); text-shadow: 0 2px 12px rgba(0,0,0,0.75); }
@@ -453,10 +463,52 @@
     #viewLive .activity-item { padding: 5px 10px; margin-bottom: 5px; font-size: 0.8rem; }
     #viewLive .empty-activity { padding: 12px 10px; }
 
+    /* Team Squads (Sold Players per Team) Section */
+    .squad-team-box {
+      background: rgba(15, 28, 52, 0.82);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      border-radius: 9px;
+      padding: 7px 10px;
+      margin-bottom: 6px;
+    }
+    .squad-team-hdr {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.8rem;
+      font-weight: 800;
+      color: var(--gold);
+      gap: 8px;
+    }
+    .squad-players-list {
+      font-size: 0.75rem;
+      color: #cbd5e1;
+      margin-top: 3px;
+      line-height: 1.35;
+      overflow-wrap: anywhere;
+    }
+    #viewLive .tv-grid > aside > section.card:nth-child(1) { flex: 1.25; }
+    #viewLive .tv-grid > aside > section.card:nth-child(2) { flex: 0.72; }
+    #viewLive .tv-grid > aside > section.card:nth-child(3) {
+      flex: 1.15;
+      margin-bottom: 0;
+      padding: 10px 14px;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      overflow: hidden;
+    }
+    #viewLive #tvSquadsList {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+    }
+
     @media (max-width: 960px) {
       #viewLive.container { height: auto; overflow: visible; }
       #viewLive .kpi-grid { grid-template-columns: repeat(2, 1fr); }
       #viewLive .tv-grid { grid-template-columns: 1fr; }
+      #viewLive .tv-grid > aside > section.card { flex: none; }
       #viewLive #tvTeamsList { display: block; }
       #viewLive .purse-row { margin-bottom: 8px; }
     }
@@ -549,6 +601,10 @@
         <section class="card">
           <div class="card-title">RECENT BID ACTIVITY</div>
           <div id="tvBidsList"></div>
+        </section>
+        <section class="card">
+          <div class="card-title">TEAM SQUADS (SOLD PLAYERS)</div>
+          <div id="tvSquadsList"></div>
         </section>
       </aside>
     </div>
@@ -1103,7 +1159,7 @@
                 ${imgHtml}
                 <div><span class="id-chip">ID: <strong>${esc(curPlayer.id)}</strong> • ${esc(curPlayer.status || "AVAILABLE")}</span></div>
               </div>
-              <div style="flex:1;min-width:220px;">
+              <div class="podium-info-right">
                 <div class="role-pill">${esc(curPlayer.role || "Player")}</div>
                 <div class="player-name">${esc(curPlayer.name)}</div>
                 <div class="player-style">${esc(curPlayer.style || "")}</div>
@@ -1171,6 +1227,30 @@
             <div style="font-weight:800;color:#4ade80;">${b.amount ? fmtINR(b.amount) : esc(b.type || "")}</div>
           </div>
         `).join("");
+      }
+
+      const squadsEl = document.getElementById("tvSquadsList");
+      if (squadsEl) {
+        squadsEl.innerHTML = STATE.teams.length
+          ? STATE.teams.map(t => {
+              const bought = STATE.players.filter(p =>
+                String(p.status || "").toUpperCase() === "SOLD" &&
+                String(p.winningTeamId || "") === String(t.id)
+              );
+              const playersText = bought.length
+                ? bought.map(p => `${esc(p.name)} (${fmtINR(p.soldPrice)})`).join(" • ")
+                : `<span style="color:var(--muted);">No players bought yet</span>`;
+              return `
+                <div class="squad-team-box">
+                  <div class="squad-team-hdr">
+                    <span>${esc(t.name)} (${esc(t.short || "")})</span>
+                    <span style="color:#4ade80;">${bought.length} Sold</span>
+                  </div>
+                  <div class="squad-players-list">${playersText}</div>
+                </div>
+              `;
+            }).join("")
+          : `<div class="empty-activity">No teams added.</div>`;
       }
     }
 
