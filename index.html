@@ -1779,7 +1779,7 @@
       }
       const existingId = document.getElementById("tmId").value;
       const nextNum = STATE.teams.reduce((m, t) => {
-        const n = parseInt(String(t.id).replace(/\\D/g, ""), 10);
+        const n = parseInt(String(t.id).replace(/\\\D/g, ""), 10);
         return (!isNaN(n) && n > m) ? n : m;
       }, 0) + 1;
       const id = existingId || ("T" + nextNum);
@@ -1941,4 +1941,4 @@
     switchMode("home");
   </script>
 </body>
-</html>
+</html>\
