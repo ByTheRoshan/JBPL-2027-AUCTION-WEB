@@ -1009,6 +1009,25 @@
           <input class="input" id="setPin" type="text" />
         </div>
         <button class="btn btn-gold" type="button" onclick="saveSettings()">Save Settings</button>
+        
+        <!-- NEW: AUCTION RESET & DATA CONTROLS -->
+        <div style="margin-top:20px;padding-top:16px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:10px;">
+          <div style="font-size:0.78rem;font-weight:800;color:var(--gold);letter-spacing:0.6px;text-transform:uppercase;">
+            Auction Reset & Data Controls
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:10px;">
+            <button type="button" class="btn btn-gold" onclick="startNewAuctionKeepData()" style="flex:1;min-width:200px;">
+              🔄 New Auction (Keep Teams & Players)
+            </button>
+            <button type="button" class="btn" onclick="clearAllAuctionData()" style="flex:1;min-width:200px;background:#7f1d1d;border-color:#ef4444;color:#fee2e2;">
+              🗑️ Clear All Data (Delete Everything)
+            </button>
+          </div>
+          <div style="font-size:0.75rem;color:var(--muted);">
+            • <strong>New Auction:</strong> Teams ani Players तसेच राहतील, फक्त Sold/Unsold, Bids, Purse आणि Timer reset होतील.<br>
+            • <strong>Clear All Data:</strong> सर्व Players, Teams आणि Bids कायमचे delete होतील.
+          </div>
+        </div>
       </div>
     </section>
   </main>
@@ -2376,6 +2395,120 @@
         toast("WhatsApp share link copied!");
       }).catch(() => {
         toast(url);
+      });
+    }
+
+    // 1. NEW AUCTION: Keep all Teams & Players, reset Sold/Unsold, Bids, Purse & Timer
+    function startNewAuctionKeepData() {
+      const ok = confirm(
+        "Start a NEW AUCTION?\n\n" +
+        "• All Teams & Players will STAY.\n" +
+        "• All players reset to AVAILABLE.\n" +
+        "• All team purses reset to full budget.\n" +
+        "• Bid history & timer reset to 00:00:00."
+      );
+      if (!ok) return;
+
+      // Reset all players to AVAILABLE
+      const playersObj = {};
+      STATE.players = STATE.players.map(p => {
+        const updated = Object.assign({}, p, {
+          status: "AVAILABLE",
+          soldPrice: 0,
+          winningTeamId: ""
+        });
+        playersObj[updated.id] = updated;
+        return updated;
+      });
+
+      // Reset all teams remainingBudget to full budget
+      const teamsObj = {};
+      STATE.teams = STATE.teams.map(t => {
+        const fullPurse = Number(t.totalBudget) || Number(t.budget) || Number(t.remainingBudget) || 0;
+        const updated = Object.assign({}, t, {
+          remainingBudget: fullPurse
+        });
+        teamsObj[updated.id] = updated;
+        return updated;
+      });
+
+      // Reset auction state & timer
+      STATE.auction = {
+        status: "PAUSED",
+        currentPlayerId: "",
+        highestBid: 0,
+        highestTeamId: "",
+        elapsedSec: 0,
+        startedAt: 0
+      };
+      STATE.bids = [];
+      STATE.undoStack = [];
+      selectedBiddingTeamId = "";
+
+      const bidInput = document.getElementById("admBidAmount");
+      if (bidInput) bidInput.value = "";
+
+      // Instant local UI + broadcast update
+      renderAll();
+      if (typeof broadcastInstantState === "function") broadcastInstantState();
+      toast("🔄 New Auction ready! All teams & players reset.");
+
+      // Sync to Firebase
+      ROOT_REF.update({
+        auction: STATE.auction,
+        players: playersObj,
+        teams: teamsObj,
+        bids: null
+      }).catch((err) => {
+        toast("Reset sync error: " + (err && err.message ? err.message : "check network"), true);
+      });
+    }
+
+    // 2. CLEAR ALL DATA: Permanently delete Players, Teams, Bids & Auction state
+    function clearAllAuctionData() {
+      const ok1 = confirm(
+        "⚠️ WARNING: CLEAR ALL DATA?\n\n" +
+        "This will permanently DELETE all Players, Teams, and Bid History from Firebase!"
+      );
+      if (!ok1) return;
+
+      const typed = prompt("Type DELETE to confirm clearing all auction data:");
+      if (String(typed || "").trim().toUpperCase() !== "DELETE") {
+        toast("Clear All Data cancelled.");
+        return;
+      }
+
+      // Clear local state
+      STATE.players = [];
+      STATE.teams = [];
+      STATE.bids = [];
+      STATE.undoStack = [];
+      STATE.auction = {
+        status: "PAUSED",
+        currentPlayerId: "",
+        highestBid: 0,
+        highestTeamId: "",
+        elapsedSec: 0,
+        startedAt: 0
+      };
+      selectedBiddingTeamId = "";
+
+      const bidInput = document.getElementById("admBidAmount");
+      if (bidInput) bidInput.value = "";
+
+      // Instant local UI + broadcast update
+      renderAll();
+      if (typeof broadcastInstantState === "function") broadcastInstantState();
+      toast("🗑️ All auction data cleared.");
+
+      // Remove from Firebase (keep settings safe)
+      ROOT_REF.update({
+        players: null,
+        teams: null,
+        bids: null,
+        auction: STATE.auction
+      }).catch((err) => {
+        toast("Clear sync error: " + (err && err.message ? err.message : "check network"), true);
       });
     }
 
