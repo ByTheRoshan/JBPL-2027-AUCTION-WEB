@@ -90,6 +90,7 @@
     .btn-red { background: var(--red); color: #fff; border-color: var(--red); }
     .btn-blue { background: var(--blue); color: #fff; border-color: var(--blue); }
     .btn.active-tab { background: var(--gold); color: #091120; border-color: var(--gold); }
+    
     /* Stats Row */
     .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin-bottom: 20px; }
     .stat-card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
@@ -333,15 +334,17 @@
     #viewLive .kpi-sub { font-size: 0.68rem; margin-top: 2px; }
     #viewLive .kpi-icon-box { width: 30px; height: 30px; font-size: 0.88rem; border-radius: 8px; }
 
-    /* Main Split */
+    /* Main Split - UPDATED CSS START */
     #viewLive .tv-grid {
       flex: 1;
       min-height: 0;
       display: grid;
-      grid-template-columns: 1.72fr 0.92fr;
+      grid-template-columns: minmax(0, 2.25fr) minmax(300px, 0.72fr);
       gap: 12px;
       align-items: stretch;
     }
+    /* UPDATED CSS END */
+
     #viewLive .tv-grid > section.card {
       margin-bottom: 0;
       padding: 10px 14px;
@@ -385,9 +388,11 @@
       flex: 1;
       min-height: 0;
     }
+    
+    /* UPDATED PORTRAIT RING SIZE */
     #viewLive .portrait-ring {
-      width: clamp(195px, 28vh, 275px);
-      height: clamp(195px, 28vh, 275px);
+      width: clamp(245px, 36vh, 340px);
+      height: clamp(245px, 36vh, 340px);
       border-width: 4px;
       box-shadow: 0 0 40px rgba(250, 204, 21, 0.42), 0 14px 32px rgba(0, 0, 0, 0.72);
     }
@@ -395,10 +400,12 @@
     #viewLive .portrait-ring {
       font-size: clamp(4.2rem, 7vh, 6rem);
     }
+    
     #viewLive .podium-info-right {
       flex: 1;
       min-width: 210px;
       text-align: right;
+      padding-top: 4px;
     }
     #viewLive .podium-info-right .stat-pills-row {
       justify-content: flex-end;
@@ -413,22 +420,92 @@
     #viewLive .bid-box.highlight { background: linear-gradient(135deg, rgba(250, 204, 21, 0.2), rgba(10, 20, 38, 0.92)); }
     #viewLive .bid-box .amt { font-size: clamp(1.4rem, 2.1vw, 1.85rem); margin-top: 2px; }
 
-    /* Right Column: All Teams Clearly Visible + Recent Bids */
+    /* UPDATED RIGHT COLUMN (ASIDE) */
     #viewLive .tv-grid > aside {
       display: flex;
       flex-direction: column;
-      gap: 10px;
       min-height: 0;
+      padding-left: 0;
+      gap: 8px;
     }
+
+    /* UPDATED FIRST CARD (TEAMS) */
     #viewLive .tv-grid > aside > section.card:first-child {
       flex: 1.55;
       margin-bottom: 0;
-      padding: 10px 14px;
+      padding: 8px 10px 8px 12px;
       display: flex;
       flex-direction: column;
       min-height: 0;
       overflow: hidden;
     }
+
+    /* UPDATED TEAMS LIST */
+    #viewLive #tvTeamsList {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      padding-left: 0;
+      justify-content: flex-start;
+      overflow-y: auto;
+    }
+
+    /* UPDATED PURSE ROW */
+    #viewLive .purse-row {
+      flex: 0 0 auto;
+      max-height: none;
+      padding: 4px 8px;
+      border-radius: 7px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      min-height: 0;
+      background: rgba(15, 28, 52, 0.88);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+    }
+    
+    #viewLive .purse-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    
+    /* UPDATED PURSE LEFT */
+    #viewLive .purse-left {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+      padding-left: 0;
+    }
+    
+    /* UPDATED AVATAR RING IN PURSE */
+    #viewLive .purse-left .avatar-ring {
+      width: 26px !important;
+      height: 26px !important;
+      font-size: 0.66rem !important;
+    }
+    
+    /* UPDATED FONT SIZES */
+    #viewLive .purse-name { font-size: 0.79rem; font-weight: 800; }
+    #viewLive .purse-short { font-size: 0.71rem; }
+    #viewLive .purse-amt { font-size: 0.80rem; font-weight: 900; }
+    
+    /* UPDATED BAR WRAP */
+    #viewLive .purse-bar-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 2px;
+      padding-left: 0;
+    }
+    #viewLive .purse-pct { font-size: 0.64rem; width: 30px; }
+    #viewLive .purse-track { height: 3px; }
+
+    /* RECENT BIDS CARD */
     #viewLive .tv-grid > aside > section.card:last-child {
       flex: 0.78;
       margin-bottom: 0;
@@ -438,28 +515,6 @@
       min-height: 0;
       overflow: hidden;
     }
-    #viewLive #tvTeamsList {
-      flex: 1;
-      min-height: 0;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      gap: 5px;
-    }
-    #viewLive .purse-row {
-      padding: 5px 10px;
-      margin-bottom: 0;
-      border-radius: 9px;
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      min-height: 0;
-    }
-    #viewLive .purse-name { font-size: 0.88rem; }
-    #viewLive .purse-amt { font-size: 0.92rem; }
-    #viewLive .purse-bar-wrap { margin-top: 3px; }
-    #viewLive .purse-track { height: 4px; }
 
     #viewLive #tvBidsList {
       flex: 1;
@@ -493,8 +548,7 @@
       line-height: 1.35;
       overflow-wrap: anywhere;
     }
-    #viewLive .tv-grid > aside > section.card:nth-child(1) { flex: 1.25; }
-    #viewLive .tv-grid > aside > section.card:nth-child(2) { flex: 0.72; }
+    
     #viewLive .tv-grid > aside > section.card:nth-child(3) {
       flex: 1.15;
       margin-bottom: 0;
@@ -515,83 +569,38 @@
       #viewLive .kpi-grid { grid-template-columns: repeat(2, 1fr); }
       #viewLive .tv-grid { grid-template-columns: 1fr; }
       #viewLive .tv-grid > aside > section.card { flex: none; }
-      #viewLive #tvTeamsList { display: block; }
+      #viewLive #tvTeamsList { display: flex; }
       #viewLive .purse-row { margin-bottom: 8px; }
     }
 
-    /* Team Budgets: prevent rows, percentages and purse bars from overlapping */
-    #viewLive #tvTeamsList {
-      flex: 1;
-      min-height: 0;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      overflow-y: auto;
-      padding-right: 2px;
+    /* Collapsible Top Menu Dropdown */
+    .menu-wrapper { position: relative; }
+    .menu-trigger {
+      display: inline-flex; align-items: center; gap: 7px;
+      padding: 6px 13px; border-radius: 999px;
+      background: var(--gold); color: #091120; border: 1px solid var(--gold);
+      font-weight: 800; font-size: 0.8rem; cursor: pointer;
     }
-    #viewLive .purse-row {
-      flex: 0 0 auto;
-      padding: 8px 12px;
-      margin-bottom: 0;
-      border-radius: 10px;
-      background: rgba(15, 28, 52, 0.85);
-      border: 1px solid rgba(148, 163, 184, 0.18);
-      display: block;
+    .menu-popover {
+      position: absolute; right: 0; top: calc(100% + 8px); z-index: 120;
+      min-width: 215px; padding: 8px; border-radius: 12px;
+      background: #0d192e; border: 1px solid var(--border);
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.55);
+      display: flex; flex-direction: column; gap: 6px;
     }
-    #viewLive .purse-top {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 10px;
+    .menu-popover .btn {
+      width: 100%; justify-content: flex-start;
+      border-radius: 8px; padding: 8px 12px; font-size: 0.84rem;
     }
-    #viewLive .purse-bar-wrap {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      margin-top: 6px;
+    
+    /* Squad Player Photos (used in Squads Dashboard) */
+    .squad-player-photo {
+      width: 58px; height: 58px; border-radius: 50%;
+      border: 2px solid var(--gold); background: #091324;
+      display: inline-flex; align-items: center; justify-content: center;
+      overflow: hidden; flex-shrink: 0; font-size: 1.45rem;
     }
-    #viewLive .purse-pct {
-      font-size: 0.72rem;
-      color: var(--muted);
-      width: 36px;
-      text-align: left;
-      flex-shrink: 0;
-    }
-    #viewLive .purse-track {
-      flex: 1;
-      height: 5px;
-      border-radius: 999px;
-      background: rgba(148, 163, 184, 0.2);
-      overflow: hidden;
-    }
-
-    /* Bigger Podium Photo + Player Info at the Top Right */
-    #viewLive .tv-grid {
-      grid-template-columns: 1.75fr 0.9fr;
-      gap: 14px;
-    }
-    #viewLive .podium-top {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      gap: 22px;
-      flex: 1;
-      min-height: 0;
-    }
-    #viewLive .portrait-ring {
-      width: clamp(235px, 34vh, 320px);
-      height: clamp(235px, 34vh, 320px);
-      border-width: 4px;
-    }
-    #viewLive .podium-info-right {
-      flex: 1;
-      min-width: 210px;
-      text-align: right;
-      padding-top: 4px;
-    }
-    #viewLive .podium-info-right .stat-pills-row {
-      justify-content: flex-end;
-    }
+    .squad-player-photo img { width: 100%; height: 100%; object-fit: cover; object-position: top center; }
 
     /* Dedicated Team Squads Dashboard */
     #viewSquads.container {
@@ -651,17 +660,7 @@
       object-fit: cover;
       display: block;
     }
-    @media (max-width: 960px) {
-      #viewLive .tv-grid { grid-template-columns: 1fr; }
-      #viewLive .tv-grid > aside > section.card { flex: none; }
-      #viewLive #tvTeamsList { display: flex; }
-      #viewLive .purse-row { margin-bottom: 0; }
-      #viewLive .podium-top { align-items: center; }
-      #viewLive .portrait-ring {
-        width: clamp(190px, 30vw, 260px);
-        height: clamp(190px, 30vw, 260px);
-      }
-    }
+    
     @media (max-width: 560px) {
       #viewLive .podium-top { flex-wrap: wrap; justify-content: center; }
       #viewLive .podium-info-right { min-width: 0; width: 100%; text-align: center; }
@@ -669,138 +668,6 @@
       #viewSquads.container { padding: 14px; }
       .squads-dash-grid { grid-template-columns: 1fr; }
     }
-
-    /* Collapsible Top Menu Dropdown */
-    .menu-wrapper { position: relative; }
-    .menu-trigger {
-      display: inline-flex; align-items: center; gap: 7px;
-      padding: 6px 13px; border-radius: 999px;
-      background: var(--gold); color: #091120; border: 1px solid var(--gold);
-      font-weight: 800; font-size: 0.8rem; cursor: pointer;
-    }
-    .menu-popover {
-      position: absolute; right: 0; top: calc(100% + 8px); z-index: 120;
-      min-width: 215px; padding: 8px; border-radius: 12px;
-      background: #0d192e; border: 1px solid var(--border);
-      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.55);
-      display: flex; flex-direction: column; gap: 6px;
-    }
-    .menu-popover .btn {
-      width: 100%; justify-content: flex-start;
-      border-radius: 8px; padding: 8px 12px; font-size: 0.84rem;
-    }
-    #viewLive .purse-row { padding: 8px 12px 8px 18px; }
-    #viewLive .purse-left { gap: 13px; padding-left: 4px; }
-    .squad-card-head .avatar-ring {
-      width: 54px !important; height: 54px !important; font-size: 1.05rem !important;
-    }
-    .squad-player-photo {
-      width: 58px; height: 58px; border-radius: 50%;
-      border: 2px solid var(--gold); background: #091324;
-      display: inline-flex; align-items: center; justify-content: center;
-      overflow: hidden; flex-shrink: 0; font-size: 1.45rem;
-    }
-    .squad-player-photo img { width: 100%; height: 100%; object-fit: cover; object-position: top center; }
-
-    /* All Teams Visible Without Scroll + Shifted Slightly Right + Compact Recent Bids Below */
-    #viewLive .tv-grid > aside {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      min-height: 0;
-      padding-left: 8px;
-    }
-
-    /* Team Budgets Card Gets Priority Space, No Scrollbar Needed */
-    #viewLive .tv-grid > aside > section.card:first-child {
-      flex: 1.85;
-      margin-bottom: 0;
-      padding: 8px 12px 8px 18px;
-      display: flex;
-      flex-direction: column;
-      min-height: 0;
-      overflow: hidden;
-    }
-
-    #viewLive #tvTeamsList {
-      flex: 1;
-      min-height: 0;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-evenly;
-      gap: 4px;
-      overflow: hidden;
-      padding-left: 6px;
-    }
-
-    #viewLive .purse-row {
-      flex: 1;
-      max-height: 54px;
-      min-height: 0;
-      padding: 4px 10px 4px 14px;
-      margin-bottom: 0;
-      border-radius: 8px;
-      background: rgba(15, 28, 52, 0.88);
-      border: 1px solid rgba(148, 163, 184, 0.18);
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-    }
-    #viewLive .purse-top {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-    }
-    #viewLive .purse-left {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      min-width: 0;
-      padding-left: 4px;
-    }
-    #viewLive .purse-left .avatar-ring {
-      width: 30px !important;
-      height: 30px !important;
-      font-size: 0.72rem !important;
-    }
-    #viewLive .purse-name { font-size: 0.84rem; font-weight: 800; }
-    #viewLive .purse-short { font-size: 0.76rem; }
-    #viewLive .purse-amt { font-size: 0.86rem; font-weight: 900; }
-    #viewLive .purse-bar-wrap {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      margin-top: 3px;
-      padding-left: 4px;
-    }
-    #viewLive .purse-pct { font-size: 0.66rem; width: 32px; }
-    #viewLive .purse-track { height: 3.5px; }
-
-    /* Recent Bid Activity Pushed Slightly Down & Compact */
-    #viewLive .tv-grid > aside > section.card:last-child {
-      flex: 0.72;
-      margin-top: 2px;
-      margin-bottom: 0;
-      padding: 8px 12px 8px 18px;
-      display: flex;
-      flex-direction: column;
-      min-height: 0;
-      overflow: hidden;
-    }
-    #viewLive #tvBidsList {
-      flex: 1;
-      min-height: 0;
-      overflow-y: auto;
-      padding-left: 6px;
-    }
-    #viewLive .activity-item {
-      padding: 4px 10px;
-      margin-bottom: 4px;
-      font-size: 0.76rem;
-      border-radius: 7px;
-    }
-    #viewLive .empty-activity { padding: 8px 10px; font-size: 0.78rem; }
   </style>
 </head>
 <body>
@@ -1938,33 +1805,23 @@
           </div>
         `).join("");
       }
-
-      const squadsEl = document.getElementById("tvSquadsList");
-      if (squadsEl) {
-        squadsEl.innerHTML = STATE.teams.length
-          ? STATE.teams.map(t => {
-              const bought = STATE.players.filter(p =>
-                String(p.status || "").toUpperCase() === "SOLD" &&
-                String(p.winningTeamId || "") === String(t.id)
-              );
-              const playersText = bought.length
-                ? bought.map(p => `${esc(p.name)} (${fmtINR(p.soldPrice)})`).join(" • ")
-                : `<span style="color:var(--muted);">No players bought yet</span>`;
-              return `
-                <div class="squad-team-box">
-                  <div class="squad-team-hdr">
-                    <span>${esc(t.name)} (${esc(t.short || "")})</span>
-                    <span style="color:#4ade80;">${bought.length} Sold</span>
-                  </div>
-                  <div class="squad-players-list">${playersText}</div>
-                </div>
-              `;
-            }).join("")
-          : `<div class="empty-activity">No teams added.</div>`;
-      }
     }
 
     let activeAdminTab = "bid";
+
+    function renderAdminView() {
+      if (activeAdminTab === "bid") {
+        renderBidPanelOnly();
+      } else if (activeAdminTab === "players") {
+        renderPlayersTable();
+      } else if (activeAdminTab === "teams") {
+        renderTeamsTable();
+      } else if (activeAdminTab === "reports") {
+        renderReports();
+      } else if (activeAdminTab === "settings") {
+        fillSettingsForm();
+      }
+    }
 
     function selectBiddingTeam(teamId) {
       selectedBiddingTeamId = String(teamId || "");
