@@ -35,8 +35,29 @@
       padding: 14px 22px; background: #0b1324; border-bottom: 2px solid var(--gold);
       position: sticky; top: 0; z-index: 50;
     }
-    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.15rem; }
-    .brand span.gold { color: var(--gold); }
+    
+    /* NEW: Brand Left Structure with GIF */
+    .topbar .brand-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    .topbar .brand-banner-link {
+      display: inline-flex;
+      align-items: center;
+      height: 38px;
+      max-width: 240px;
+      overflow: hidden;
+    }
+    .topbar .brand-banner-gif {
+      height: 100%;
+      width: auto;
+      max-width: 100%;
+      object-fit: contain;
+      display: block;
+    }
+
     .live-pill {
       display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px;
       border-radius: 999px; font-size: 0.78rem; font-weight: 700;
@@ -739,10 +760,14 @@
 <body>
 
   <header class="topbar">
-    <div class="brand">
-      <span><span class="gold" id="hdrTitle">JBPL 2027</span> AUCTION</span>
-      <span id="hdrStatusBadge" class="live-pill">● LIVE</span>
+    <!-- UPDATED HEADER: GIF Banner + Status -->
+    <div class="brand-left">
+      <a href="#top" class="brand-banner-link" aria-label="JBPL 2027 Auction">
+        <img src="./JBPL_2027_16x3_transparent (1).gif" alt="JBPL 2027" class="brand-banner-gif">
+      </a>
+      <span class="live-pill paused" id="hdrStatusBadge">● PAUSED</span>
     </div>
+
     <div class="menu-wrapper" id="topMenuWrapper">
       <button class="menu-trigger" id="btnMenuToggle" type="button" onclick="toggleTopMenu(event)">☰ Menu</button>
       <div class="menu-popover hidden" id="topMenuPopover">
@@ -1566,11 +1591,18 @@
     }
 
     function renderAll() {
-      document.getElementById("hdrTitle").innerText = STATE.settings.title || "JBPL 2027 AUCTION";
+      // UPDATED: Safely update header title (if it exists)
+      const hdrTitleEl = document.getElementById("hdrTitle");
+      if (hdrTitleEl) {
+        hdrTitleEl.innerText = STATE.settings.title || "JBPL 2027 AUCTION";
+      }
+      
       const st = String(STATE.auction.status || "LIVE").toUpperCase();
       const badge = document.getElementById("hdrStatusBadge");
-      badge.className = "live-pill" + (st === "PAUSED" ? " paused" : (st === "COMPLETED" ? " done" : ""));
-      badge.innerText = st === "LIVE" ? "● LIVE BROADCAST" : ("● " + st);
+      if (badge) {
+        badge.className = "live-pill" + (st === "PAUSED" ? " paused" : (st === "COMPLETED" ? " done" : ""));
+        badge.innerText = st === "LIVE" ? "● LIVE BROADCAST" : ("● " + st);
+      }
 
       const totalCount = STATE.players.length;
       const soldCount = STATE.players.filter(p => p.status === "SOLD").length;
