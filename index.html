@@ -305,7 +305,7 @@
       padding: 18px; margin-bottom: 16px;
     }
 
-    /* 40-Inch TV Full-Screen Balanced Layout (No Scroll, Big Photo, Stadium BG, All Teams Visible) */
+    /* 40-Inch TV Full-Screen Balanced Layout */
     #viewLive.container {
       max-width: 100%;
       width: 100%;
@@ -334,7 +334,7 @@
     #viewLive .kpi-sub { font-size: 0.68rem; margin-top: 2px; }
     #viewLive .kpi-icon-box { width: 30px; height: 30px; font-size: 0.88rem; border-radius: 8px; }
 
-    /* Main Split - UPDATED CSS START */
+    /* UPDATED GRID: Wider Podium, Narrower Right Column */
     #viewLive .tv-grid {
       flex: 1;
       min-height: 0;
@@ -343,7 +343,6 @@
       gap: 12px;
       align-items: stretch;
     }
-    /* UPDATED CSS END */
 
     #viewLive .tv-grid > section.card {
       margin-bottom: 0;
@@ -464,6 +463,7 @@
       min-height: 0;
       background: rgba(15, 28, 52, 0.88);
       border: 1px solid rgba(148, 163, 184, 0.18);
+      gap: 2px;
     }
     
     #viewLive .purse-top {
@@ -524,7 +524,7 @@
     #viewLive .activity-item { padding: 5px 10px; margin-bottom: 5px; font-size: 0.8rem; }
     #viewLive .empty-activity { padding: 12px 10px; }
 
-    /* Team Squads (Sold Players per Team) Section */
+    /* Team Squads (Sold Players per Team) Section - Live View Sidebar (if used) */
     .squad-team-box {
       background: rgba(15, 28, 52, 0.82);
       border: 1px solid rgba(148, 163, 184, 0.16);
@@ -593,7 +593,7 @@
       border-radius: 8px; padding: 8px 12px; font-size: 0.84rem;
     }
     
-    /* Squad Player Photos (used in Squads Dashboard) */
+    /* Squad Player Photos (Legacy - kept for compatibility if used elsewhere) */
     .squad-player-photo {
       width: 58px; height: 58px; border-radius: 50%;
       border: 2px solid var(--gold); background: #091324;
@@ -661,6 +661,96 @@
       display: block;
     }
     
+    /* 9-Slot Squad Grid per Team Card (NEW CSS) */
+    .squad-slots-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .squad-slot-filled {
+      background: rgba(18, 34, 61, 0.95);
+      border: 1px solid rgba(250, 204, 21, 0.35);
+      border-radius: 10px;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 5px;
+      min-height: 118px;
+    }
+    .squad-slot-photo {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      border: 2px solid var(--gold);
+      background: #091324;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.2rem;
+      flex-shrink: 0;
+    }
+    .squad-slot-photo img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: top center;
+    }
+    .squad-slot-name {
+      font-size: 0.78rem;
+      font-weight: 800;
+      color: #fff;
+      line-height: 1.2;
+      width: 100%;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .squad-slot-role {
+      font-size: 0.67rem;
+      color: var(--muted);
+      line-height: 1.15;
+    }
+    .squad-slot-price {
+      font-size: 0.76rem;
+      font-weight: 900;
+      color: #4ade80;
+      margin-top: auto;
+    }
+
+    /* Empty Pre-Allocated Slot */
+    .squad-slot-empty {
+      background: rgba(9, 17, 32, 0.55);
+      border: 1px dashed rgba(148, 163, 184, 0.22);
+      border-radius: 10px;
+      min-height: 118px;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      color: rgba(148, 163, 184, 0.55);
+    }
+    .squad-slot-num {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: 1px dashed rgba(148, 163, 184, 0.35);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.74rem;
+      font-weight: 700;
+    }
+    .squad-slot-lbl {
+      font-size: 0.66rem;
+      letter-spacing: 0.4px;
+      text-transform: uppercase;
+    }
+
     @media (max-width: 560px) {
       #viewLive .podium-top { flex-wrap: wrap; justify-content: center; }
       #viewLive .podium-info-right { min-width: 0; width: 100%; text-align: center; }
@@ -1633,9 +1723,12 @@
     }
     setInterval(updateBroadcastClock, 1000);
 
+    /* UPDATED: 9-Slot Grid Version of Squads Dashboard */
     function renderSquadsDashboard() {
       const grid = document.getElementById("squadsDashboardGrid");
       if (!grid) return;
+
+      const MAX_SLOTS = 9;
 
       grid.innerHTML = STATE.teams.length
         ? STATE.teams.map(t => {
@@ -1646,44 +1739,57 @@
             const spent = bought.reduce((sum, p) => sum + (Number(p.soldPrice) || 0), 0);
             const logoHtml = typeof teamLogoHtml === "function"
               ? teamLogoHtml(t.logoUrl, t.short || t.name, 54)
-              : `<div class="avatar-ring" style="width:44px;height:44px;">${esc((t.short || t.name || "TM").slice(0, 3).toUpperCase())}</div>`;
+              : `<div class="avatar-ring" style="width:54px;height:54px;">${esc((t.short || t.name || "TM").slice(0, 3).toUpperCase())}</div>`;
 
-            const playersHtml = bought.length
-              ? bought.map(p => {
-                  const pImg = p.photoUrl
-                    ? `<div class="squad-player-photo"><img src="${esc(p.photoUrl)}" alt="${esc(p.name)}"></div>`
-                    : `<div class="squad-player-photo">🏏</div>`;
-                  return `
-                    <div class="squad-player-row">
-                      <div style="display:flex;align-items:center;gap:10px;min-width:0;">
-                        ${pImg}
-                        <div style="min-width:0;">
-                          <div style="font-weight:800;font-size:0.92rem;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(p.name)}</div>
-                          <div style="font-size:0.75rem;color:var(--muted);">${esc(p.role || "Player")}</div>
-                        </div>
-                      </div>
-                      <div style="font-weight:900;font-size:0.9rem;color:#4ade80;white-space:nowrap;">${fmtINR(p.soldPrice)}</div>
-                    </div>`;
-                }).join("")
-              : `<div style="padding:18px;text-align:center;color:var(--muted);font-size:0.84rem;border:1px dashed rgba(148,163,184,0.2);border-radius:10px;">No players bought yet</div>`;
+            const slots = [];
+            for (let i = 0; i < MAX_SLOTS; i++) {
+              const p = bought[i];
+              if (p) {
+                const pImg = p.photoUrl
+                  ? `<div class="squad-slot-photo"><img src="${esc(p.photoUrl)}" alt="${esc(p.name)}"></div>`
+                  : `<div class="squad-slot-photo">🏏</div>`;
+                slots.push(`
+                  <div class="squad-slot-filled">
+                    ${pImg}
+                    <div class="squad-slot-name" title="${esc(p.name)}">${esc(p.name)}</div>
+                    <div class="squad-slot-role">${esc(p.role || "Player")}</div>
+                    <div class="squad-slot-price">${fmtINR(p.soldPrice)}</div>
+                  </div>
+                `);
+              } else {
+                slots.push(`
+                  <div class="squad-slot-empty">
+                    <div class="squad-slot-num">${i + 1}</div>
+                    <div class="squad-slot-lbl">Slot ${i + 1}</div>
+                  </div>
+                `);
+              }
+            }
+
+            const extraCount = Math.max(0, bought.length - MAX_SLOTS);
+            const extraNote = extraCount > 0
+              ? `<div style="margin-top:8px;font-size:0.75rem;color:var(--gold);text-align:right;">+${extraCount} additional player(s) in squad</div>`
+              : "";
 
             return `
               <div class="squad-card">
                 <div class="squad-card-head">
-                  <div style="display:flex;align-items:center;gap:11px;min-width:0;">
+                  <div style="display:flex;align-items:center;gap:12px;min-width:0;">
                     ${logoHtml}
                     <div style="min-width:0;">
-                      <div style="font-weight:900;font-size:1rem;color:#fff;">${esc(t.name)} <span style="color:var(--muted);font-size:0.82rem;">(${esc(t.short || "")})</span></div>
-                      <div style="font-size:0.76rem;color:var(--muted);margin-top:2px;">Players: <strong style="color:#fff;">${bought.length}</strong> • Spent: <strong style="color:var(--gold);">${fmtINR(spent)}</strong></div>
+                      <div style="font-weight:900;font-size:1rem;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(t.name)} <span style="color:var(--muted);font-size:0.8rem;">(${esc(t.short || "")})</span></div>
+                      <div style="font-size:0.76rem;color:var(--muted);margin-top:2px;">Squad: <strong style="color:#fff;">${bought.length}/${MAX_SLOTS}</strong> • Spent: <strong style="color:var(--gold);">${fmtINR(spent)}</strong></div>
                     </div>
                   </div>
                   <div style="text-align:right;flex-shrink:0;">
-                    <div style="font-size:0.68rem;color:var(--muted);text-transform:uppercase;">Remaining</div>
-                    <div style="font-weight:900;font-size:0.95rem;color:var(--gold);">${fmtINR(t.remainingBudget)}</div>
+                    <div style="font-size:0.66rem;color:var(--muted);text-transform:uppercase;">Remaining</div>
+                    <div style="font-weight:900;font-size:0.94rem;color:var(--gold);">${fmtINR(t.remainingBudget)}</div>
                   </div>
                 </div>
-                <div>${playersHtml}</div>
-              </div>`;
+                <div class="squad-slots-grid">${slots.join("")}</div>
+                ${extraNote}
+              </div>
+            `;
           }).join("")
         : `<div class="empty-activity">No teams added yet.</div>`;
     }
