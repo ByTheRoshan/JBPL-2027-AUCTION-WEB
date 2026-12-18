@@ -441,12 +441,21 @@
 
     /* Bigger Team Logos + Clearer Percentage & Bar in Team Budgets */
     #viewLive #tvTeamsList {
+      position: relative;
       gap: 7px;
     }
 
     #viewLive .purse-row {
       padding: 7px 12px;
       border-radius: 9px;
+      /* NEW: Transition for smooth sorting */
+      transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.35s ease, background 0.35s ease;
+      will-change: transform;
+    }
+
+    #viewLive .purse-row .purse-fill {
+      /* NEW: Transition for bar width */
+      transition: width 0.55s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     #viewLive .purse-left {
@@ -1767,32 +1776,72 @@
         `;
       }
 
+      // UPDATED: TV TEAMS LIST RENDERING WITH SORTING AND ANIMATION
       const teamsEl = document.getElementById("tvTeamsList");
-      teamsEl.innerHTML = STATE.teams.length
-        ? STATE.teams.map(t => {
-            const total = Math.max(1, Number(t.totalBudget) || 1);
-            const rem = Math.max(0, Number(t.remainingBudget) || 0);
-            const pct = Math.min(100, Math.round((rem / total) * 100));
-            const logoPart = typeof teamLogoHtml === "function"
-              ? teamLogoHtml(t.logoUrl, t.short || t.name, 40)
-              : `<div class="avatar-ring">${esc((t.short || t.name || "TM").slice(0, 3).toUpperCase())}</div>`;
-            return `
-              <div class="purse-row">
-                <div class="purse-top">
-                  <div class="purse-left">
-                    ${logoPart}
-                    <div class="purse-name">${esc(t.name)} <span class="purse-short">(${esc(t.short || "")})</span></div>
+      if (teamsEl) {
+        // 1. Purse nusar descending sort (Jast budget = Top, Kami = Bottom)
+        const sortedTeams = [...STATE.teams].sort((a, b) => {
+          const diff = (Number(b.remainingBudget) || 0) - (Number(a.remainingBudget) || 0);
+          if (diff !== 0) return diff;
+          return String(a.name || "").localeCompare(String(b.name || ""));
+        });
+
+        // 2. Old positions record kar (Smooth slide animation sathi)
+        const oldTops = {};
+        teamsEl.querySelectorAll(".purse-row[data-team-id]").forEach(row => {
+          oldTops[row.getAttribute("data-team-id")] = row.getBoundingClientRect().top;
+        });
+
+        // 3. New sorted HTML render kar
+        teamsEl.innerHTML = sortedTeams.map(t => {
+          const rem = Number(t.remainingBudget) || 0;
+          const total = Math.max(1, Number(t.totalBudget) || Number(t.budget) || rem || 1);
+          const pct = Math.max(0, Math.min(100, Math.round((rem / total) * 100)));
+          const logoPart = typeof teamLogoHtml === "function"
+            ? teamLogoHtml(t.logoUrl, t.short || t.name, 40)
+            : `<div class="avatar-ring" style="width:40px;height:40px;font-size:0.8rem;">${esc((t.short || t.name || "TM").slice(0, 3).toUpperCase())}</div>`;
+
+          return `
+            <div class="purse-row" data-team-id="${esc(t.id)}">
+              <div class="purse-top">
+                <div class="purse-left">
+                  ${logoPart}
+                  <div style="min-width:0;">
+                    <span class="purse-name">${esc(t.name)}</span>
+                    <span class="purse-short">(${esc(t.short || "")})</span>
                   </div>
-                  <div class="purse-amt">${fmtINR(rem)}</div>
                 </div>
-                <div class="purse-bar-wrap">
-                  <span class="purse-pct">${pct}%</span>
-                  <div class="purse-track"><div class="purse-fill" style="width:${pct}%;"></div></div>
+                <div class="purse-amt">${fmtINR(rem)}</div>
+              </div>
+              <div class="purse-bar-wrap">
+                <div class="purse-pct">${pct}%</div>
+                <div class="purse-track">
+                  <div class="purse-fill" style="width:${pct}%;"></div>
                 </div>
               </div>
-            `;
-          }).join("")
-        : `<div class="empty-activity">No teams added.</div>`;
+            </div>
+          `;
+        }).join("");
+
+        // 4. Smooth FLIP slide animation apply kar
+        teamsEl.querySelectorAll(".purse-row[data-team-id]").forEach(row => {
+          const id = row.getAttribute("data-team-id");
+          if (oldTops[id] !== undefined) {
+            const newTop = row.getBoundingClientRect().top;
+            const deltaY = oldTops[id] - newTop;
+            if (Math.abs(deltaY) > 1) {
+              row.style.transition = "none";
+              row.style.transform = `translateY(${deltaY}px)`;
+              requestAnimationFrame(() => {
+                requestAnimationFrame(() => {
+                  row.style.transition = "transform 0.55s cubic-bezier(0.22, 1, 0.36, 1)";
+                  row.style.transform = "translateY(0)";
+                });
+              });
+            }
+          }
+        });
+      }
 
       const bidsEl = document.getElementById("tvBidsList");
       const recent = STATE.bids.slice(0, 6);
