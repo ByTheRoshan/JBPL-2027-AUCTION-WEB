@@ -669,6 +669,71 @@
       #viewSquads.container { padding: 14px; }
       .squads-dash-grid { grid-template-columns: 1fr; }
     }
+
+    /* NEW: Admin Panel Compact Single-Screen Layout */
+    #viewAdmin.container {
+      max-width: 100%;
+      width: 100%;
+      padding: 10px 18px;
+    }
+
+    #viewAdmin .kpi-grid {
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    #viewAdmin .kpi-card {
+      padding: 8px 14px;
+    }
+    #viewAdmin .kpi-num {
+      font-size: 1.35rem;
+    }
+
+    /* Team Pick Buttons: Logo Left + Text Right (Compact Height) */
+    #admTeamButtons {
+      display: grid !important;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    #admTeamButtons .team-pick-btn {
+      display: flex !important;
+      flex-direction: row !important;
+      align-items: center !important;
+      text-align: left !important;
+      gap: 10px !important;
+      padding: 7px 10px !important;
+      min-height: 0 !important;
+      border-radius: 10px;
+    }
+    #admTeamButtons .team-pick-btn .avatar-ring {
+      width: 34px !important;
+      height: 34px !important;
+      font-size: 0.72rem !important;
+      flex-shrink: 0;
+    }
+    #admTeamButtons .team-pick-btn .t-top {
+      font-size: 0.82rem;
+      font-weight: 800;
+      line-height: 1.2;
+    }
+    #admTeamButtons .team-pick-btn .t-rem {
+      font-size: 0.72rem;
+      margin-top: 2px;
+    }
+
+    /* Slightly Tighter Bid Entry Controls so Mark SOLD / UNSOLD Fit Above Fold */
+    #admSectionBid .card {
+      padding: 12px 14px;
+      margin-bottom: 10px;
+    }
+    #admSectionBid input,
+    #admSectionBid select {
+      padding: 8px 10px;
+    }
+    #admSectionBid .btn {
+      padding: 8px 12px;
+    }
+
   </style>
 </head>
 <body>
